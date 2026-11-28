@@ -419,13 +419,15 @@ export interface WizardRinkAwareScheduleInput {
   // gameMinutes+breakMinutes like every other slot.
   maintenanceWindows?: MaintenanceWindow[];
   // Alternative (or addition) to maintenanceWindows above: insert a
-  // maintenance break of `minutes` after every `games` games have been
-  // placed (counting every surface, in overall schedule order), repeating
-  // for as long as games remain — e.g. resurface the ice every 3 games
-  // instead of having to pick each break's clock time by hand. Resolved
-  // into concrete clock-time windows here and merged into the returned
-  // maintenanceWindows, so it displays and persists exactly like a
-  // manually-added one; both can be used together.
+  // maintenance break of `minutes` after every `games` ROUNDS (not raw
+  // games — with N surfaces, each round schedules N games at the same
+  // start time, and maintenance blocks every surface at once, so it can
+  // only ever land on a round boundary; with 1 surface a round is just one
+  // game). Repeats for as long as games remain — e.g. resurface the ice
+  // every 3 rounds instead of having to pick each break's clock time by
+  // hand. Resolved into concrete clock-time windows here and merged into
+  // the returned maintenanceWindows, so it displays and persists exactly
+  // like a manually-added one; both can be used together.
   maintenanceEvery?: { games: number; minutes: number };
 }
 
@@ -466,7 +468,15 @@ export function applyRinkAwareSchedule(bracket: TournamentBracket, schedule: Wiz
   const updates = new Map<string, { startTime: string; surface?: string }>();
   let cursor = timeToMinutes(schedule.firstStartTime);
   let i = 0;
-  let gamesSinceMaintenance = 0;
+  // Counts scheduled ROUNDS (one per while-loop iteration — every surface's
+  // game at that same start time counts as a single round), not raw games.
+  // Maintenance blocks every surface at once (see this function's own
+  // comment above), so it can only ever land on a round boundary anyway —
+  // counting individual games instead would let a count that doesn't
+  // divide evenly by surfaceCount cross the threshold mid-round, landing
+  // one round earlier than expected (e.g. "every 3 games" with 2 rinks
+  // tripping after round 2, which already has 4 games, instead of round 3).
+  let roundsSinceMaintenance = 0;
   let guard = 0; // safety bound — pathological input (e.g. an all-day window) must not loop forever
   while (i < sorted.length && guard++ < 10000) {
     const overlapping = windows.find(w => cursor < w.end && cursor + schedule.gameMinutes > w.start);
@@ -475,26 +485,24 @@ export function applyRinkAwareSchedule(bracket: TournamentBracket, schedule: Wiz
       continue;
     }
     const startTime = minutesToTime(cursor);
-    let placedThisSlot = 0;
     for (let s = 0; s < surfaceCount && i < sorted.length; s++, i++) {
       updates.set(sorted[i].id, { startTime, surface: surfaces[s] });
-      placedThisSlot++;
     }
     cursor += schedule.gameMinutes + schedule.breakMinutes;
-    gamesSinceMaintenance += placedThisSlot;
+    roundsSinceMaintenance += 1;
 
     // Every-N-games maintenance: once the threshold is reached (and there
     // are still games left to schedule), push a break in right here, and
     // make it block subsequent slots the same way a fixed window would.
     if (schedule.maintenanceEvery && schedule.maintenanceEvery.games > 0 &&
-        i < sorted.length && gamesSinceMaintenance >= schedule.maintenanceEvery.games) {
+        i < sorted.length && roundsSinceMaintenance >= schedule.maintenanceEvery.games) {
       const maintStart = cursor;
       const maintEnd = cursor + schedule.maintenanceEvery.minutes;
       generatedWindows.push({ start: minutesToTime(maintStart), end: minutesToTime(maintEnd) });
       windows.push({ start: maintStart, end: maintEnd });
       windows.sort((a, b) => a.start - b.start);
       cursor = maintEnd;
-      gamesSinceMaintenance = 0;
+      roundsSinceMaintenance = 0;
     }
   }
 

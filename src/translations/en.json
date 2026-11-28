@@ -2306,6 +2306,7 @@
         "maintenanceModeEveryGames": "Every X games",
         "maintenanceEveryGamesLabel": "After how many games",
         "maintenanceEveryMinutesLabel": "Break length (min)",
+        "maintenanceEveryGamesMultiSurfaceNote": "With {{count}} playing surfaces, {{count}} games run at once — so \"every X games\" means every X rounds (X × {{count}} games), since maintenance always stops every surface together.",
         "scheduleModeLabel": "Who plays whom",
         "scheduleModeRandom": "Random (round robin)",
         "scheduleModeManual": "Manual — I'll choose",

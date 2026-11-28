@@ -1604,7 +1604,13 @@ export default function CreateStandaloneTournament() {
                           />
                         </div>
                       </div>
-                    ) : (
+                    ) : null}
+                    {maintenanceMode === 'everyGames' && surfaceCount > 1 && (
+                      <p className="text-[10px] text-text-muted">
+                        {t('nominations.bracket.wizard.maintenanceEveryGamesMultiSurfaceNote', { count: surfaceCount })}
+                      </p>
+                    )}
+                    {maintenanceMode !== 'everyGames' && (
                       <>
                     {maintenanceWindows.map((w, i) => (
                       <div key={i} className="flex items-center gap-1.5">

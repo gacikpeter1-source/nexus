@@ -2306,6 +2306,7 @@
         "maintenanceModeEveryGames": "Po X zápasoch",
         "maintenanceEveryGamesLabel": "Po koľkých zápasoch",
         "maintenanceEveryMinutesLabel": "Dĺžka prestávky (min)",
+        "maintenanceEveryGamesMultiSurfaceNote": "Pri {{count}} hracích plochách sa naraz hrá {{count}} zápasov — \"po X zápasoch\" teda znamená po X kolách (X × {{count}} zápasov), pretože údržba vždy zastaví všetky plochy naraz.",
         "scheduleModeLabel": "Kto s kým hrá",
         "scheduleModeRandom": "Náhodne (každý s každým)",
         "scheduleModeManual": "Manuálne — vyberiem sám",
