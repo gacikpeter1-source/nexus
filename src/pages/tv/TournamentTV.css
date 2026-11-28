@@ -415,6 +415,18 @@
   gap: 12px;
   overflow-x: auto;
   padding-bottom: 4px;
+  /* Thin, see-through scrollbar — the strip only scrolls when more games
+     are upcoming than fit on screen at once (finished games drop off the
+     list, so it's rarely needed), and a default opaque bar stood out
+     against the board's dark background. */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+.tv-page .upcoming-strip::-webkit-scrollbar { height: 5px; }
+.tv-page .upcoming-strip::-webkit-scrollbar-track { background: transparent; }
+.tv-page .upcoming-strip::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
 }
 
 .tv-page .up-card {
