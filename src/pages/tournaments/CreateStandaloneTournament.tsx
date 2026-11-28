@@ -154,6 +154,13 @@ export default function CreateStandaloneTournament() {
   // at once; games that would run into one are pushed to right after it
   // ends instead, same spacing otherwise. See applyRinkAwareSchedule.
   const [maintenanceWindows, setMaintenanceWindows] = useState<{ start: string; end: string }[]>([]);
+  // Alternative to picking each maintenance break's clock time by hand:
+  // recur one automatically after every N games instead. Mutually exclusive
+  // with the fixed list above in the UI (only one is shown/edited at a
+  // time), though applyRinkAwareSchedule itself can combine both.
+  const [maintenanceMode, setMaintenanceMode] = useState<'fixed' | 'everyGames'>('fixed');
+  const [maintenanceEveryGames, setMaintenanceEveryGames] = useState(3);
+  const [maintenanceEveryMinutes, setMaintenanceEveryMinutes] = useState(15);
 
   // Group-stage matchups: 'random' is the standard round-robin pairing order
   // (every team plays every other team once, auto-assigned to slots);
@@ -562,7 +569,12 @@ export default function CreateStandaloneTournament() {
     // (see customMatches above) — the rink-aware auto-scheduler is for the
     // round-robin-style formats' slot grid and would just overwrite them.
     if (scheduleEnabled && selectedFormat.key !== 'custom') {
-      bracket = applyRinkAwareSchedule(bracket, { firstStartTime, gameMinutes, breakMinutes, maintenanceWindows });
+      bracket = applyRinkAwareSchedule(bracket, {
+        firstStartTime, gameMinutes, breakMinutes, maintenanceWindows,
+        ...(maintenanceMode === 'everyGames' && maintenanceEveryGames > 0
+          ? { maintenanceEvery: { games: maintenanceEveryGames, minutes: maintenanceEveryMinutes } }
+          : {}),
+      });
     }
 
     // Manual matchups: swap the auto round-robin pairing for whatever the
@@ -588,7 +600,7 @@ export default function CreateStandaloneTournament() {
 
     return bracket;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedFormat, groups, groupNames, playoffEnabled, advanceCount, eliminationLabels, rinks, scheduleEnabled, firstStartTime, gameMinutes, breakMinutes, maintenanceWindows, isSetBasedFormat, bestOf, scheduleMode, manualPairings, customMatches]);
+  }, [selectedFormat, groups, groupNames, playoffEnabled, advanceCount, eliminationLabels, rinks, scheduleEnabled, firstStartTime, gameMinutes, breakMinutes, maintenanceWindows, maintenanceMode, maintenanceEveryGames, maintenanceEveryMinutes, isSetBasedFormat, bestOf, scheduleMode, manualPairings, customMatches]);
 
   // ── Combat path: divisions + participants → per-division bracket ────────
 
@@ -1547,6 +1559,53 @@ export default function CreateStandaloneTournament() {
                   <div className="pt-2 border-t border-white/5 space-y-1.5">
                     <label className="text-[10px] text-text-secondary">{t('nominations.bracket.wizard.maintenanceWindowsLabel')}</label>
                     <p className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.maintenanceWindowsHint')}</p>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setMaintenanceMode('fixed')}
+                        className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
+                          maintenanceMode === 'fixed' ? 'bg-app-cyan/20 border-app-cyan text-app-cyan' : 'bg-app-secondary border-white/10 text-text-secondary'
+                        }`}
+                      >
+                        {t('nominations.bracket.wizard.maintenanceModeFixed')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMaintenanceMode('everyGames')}
+                        className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
+                          maintenanceMode === 'everyGames' ? 'bg-app-cyan/20 border-app-cyan text-app-cyan' : 'bg-app-secondary border-white/10 text-text-secondary'
+                        }`}
+                      >
+                        {t('nominations.bracket.wizard.maintenanceModeEveryGames')}
+                      </button>
+                    </div>
+
+                    {maintenanceMode === 'everyGames' ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.maintenanceEveryGamesLabel')}</label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={maintenanceEveryGames}
+                            onChange={e => setMaintenanceEveryGames(Math.max(1, Number(e.target.value) || 1))}
+                            className="w-full mt-0.5 px-2 py-1.5 text-xs bg-app-secondary border border-white/10 rounded-lg text-text-primary"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.maintenanceEveryMinutesLabel')}</label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={maintenanceEveryMinutes}
+                            onChange={e => setMaintenanceEveryMinutes(Math.max(1, Number(e.target.value) || 1))}
+                            className="w-full mt-0.5 px-2 py-1.5 text-xs bg-app-secondary border border-white/10 rounded-lg text-text-primary"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <>
                     {maintenanceWindows.map((w, i) => (
                       <div key={i} className="flex items-center gap-1.5">
                         <input
@@ -1577,6 +1636,8 @@ export default function CreateStandaloneTournament() {
                     >
                       + {t('nominations.bracket.wizard.addMaintenanceWindow')}
                     </button>
+                      </>
+                    )}
                   </div>
 
                   {/* Who plays whom in each scheduled slot — auto round-robin

@@ -418,6 +418,15 @@ export interface WizardRinkAwareScheduleInput {
   // start right after it ends instead, rather than just being spaced by
   // gameMinutes+breakMinutes like every other slot.
   maintenanceWindows?: MaintenanceWindow[];
+  // Alternative (or addition) to maintenanceWindows above: insert a
+  // maintenance break of `minutes` after every `games` games have been
+  // placed (counting every surface, in overall schedule order), repeating
+  // for as long as games remain — e.g. resurface the ice every 3 games
+  // instead of having to pick each break's clock time by hand. Resolved
+  // into concrete clock-time windows here and merged into the returned
+  // maintenanceWindows, so it displays and persists exactly like a
+  // manually-added one; both can be used together.
+  maintenanceEvery?: { games: number; minutes: number };
 }
 
 function timeToMinutes(time: string): number {
@@ -453,9 +462,11 @@ export function applyRinkAwareSchedule(bracket: TournamentBracket, schedule: Wiz
     .filter(w => w.end > w.start)
     .sort((a, b) => a.start - b.start);
 
+  const generatedWindows: MaintenanceWindow[] = [];
   const updates = new Map<string, { startTime: string; surface?: string }>();
   let cursor = timeToMinutes(schedule.firstStartTime);
   let i = 0;
+  let gamesSinceMaintenance = 0;
   let guard = 0; // safety bound — pathological input (e.g. an all-day window) must not loop forever
   while (i < sorted.length && guard++ < 10000) {
     const overlapping = windows.find(w => cursor < w.end && cursor + schedule.gameMinutes > w.start);
@@ -464,15 +475,32 @@ export function applyRinkAwareSchedule(bracket: TournamentBracket, schedule: Wiz
       continue;
     }
     const startTime = minutesToTime(cursor);
+    let placedThisSlot = 0;
     for (let s = 0; s < surfaceCount && i < sorted.length; s++, i++) {
       updates.set(sorted[i].id, { startTime, surface: surfaces[s] });
+      placedThisSlot++;
     }
     cursor += schedule.gameMinutes + schedule.breakMinutes;
+    gamesSinceMaintenance += placedThisSlot;
+
+    // Every-N-games maintenance: once the threshold is reached (and there
+    // are still games left to schedule), push a break in right here, and
+    // make it block subsequent slots the same way a fixed window would.
+    if (schedule.maintenanceEvery && schedule.maintenanceEvery.games > 0 &&
+        i < sorted.length && gamesSinceMaintenance >= schedule.maintenanceEvery.games) {
+      const maintStart = cursor;
+      const maintEnd = cursor + schedule.maintenanceEvery.minutes;
+      generatedWindows.push({ start: minutesToTime(maintStart), end: minutesToTime(maintEnd) });
+      windows.push({ start: maintStart, end: maintEnd });
+      windows.sort((a, b) => a.start - b.start);
+      cursor = maintEnd;
+      gamesSinceMaintenance = 0;
+    }
   }
 
   return {
     ...bracket,
-    maintenanceWindows: schedule.maintenanceWindows || [],
+    maintenanceWindows: [...(schedule.maintenanceWindows || []), ...generatedWindows],
     matches: bracket.matches.map(m => {
       const u = updates.get(m.id);
       if (!u) return m;
