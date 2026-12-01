@@ -39,13 +39,22 @@ export function scoreFromSets(sets: BracketSet[]): { homeScore: number; awayScor
   return { homeScore, awayScore };
 }
 
-/** Every distinct team name that has appeared in this group's matches, in first-seen order. */
+/**
+ * Every distinct team that has appeared in this group's matches, in
+ * first-seen order. Resolves every slot through resolveTeamRef rather than
+ * only recognizing 'manual' names, so a group whose matches pair up OTHER
+ * groups' standings (see appendCrossGroupPlacementPlayoffs — a cross-group
+ * placement tier, e.g. "1st of A vs 1st of B") still gets a real team list
+ * and standings table of its own; for a plain manual-only group this
+ * resolves to exactly the same names as before.
+ */
 export function teamsInGroup(bracket: TournamentBracket, groupId: string): string[] {
   const seen: string[] = [];
   for (const m of bracket.matches) {
     if (m.groupId !== groupId) continue;
     for (const ref of [m.home, m.away]) {
-      if (ref.type === 'manual' && ref.name && !seen.includes(ref.name)) seen.push(ref.name);
+      const name = resolveTeamRef(ref, bracket);
+      if (name && !seen.includes(name)) seen.push(name);
     }
   }
   return seen;
@@ -78,12 +87,14 @@ export function computeGroupStandings(bracket: TournamentBracket, groupId: strin
 
   for (const m of bracket.matches) {
     if (m.groupId !== groupId) continue;
-    if (m.home.type !== 'manual' || m.away.type !== 'manual' || !m.home.name || !m.away.name) continue;
+    const homeName = resolveTeamRef(m.home, bracket);
+    const awayName = resolveTeamRef(m.away, bracket);
+    if (!homeName || !awayName) continue;
     if (m.homeScore === undefined || m.awayScore === undefined) continue;
     if (m.live) continue; // in progress — not final yet, doesn't count until staff end it
 
-    const home = ensure(m.home.name);
-    const away = ensure(m.away.name);
+    const home = ensure(homeName);
+    const away = ensure(awayName);
     home.played++; away.played++;
     home.goalsFor += m.homeScore; home.goalsAgainst += m.awayScore;
     away.goalsFor += m.awayScore; away.goalsAgainst += m.homeScore;
@@ -111,16 +122,15 @@ export function computeGroupStandings(bracket: TournamentBracket, groupId: strin
     const nextTied = i + 2 < list.length && list[i + 2].points === b.points;
     if (prevTied || nextTied) continue;
 
-    const h2h = bracket.matches.find(m =>
-      m.groupId === groupId &&
-      m.home.type === 'manual' && m.away.type === 'manual' &&
-      m.homeScore !== undefined && m.awayScore !== undefined &&
-      ((m.home.name === a.team && m.away.name === b.team) ||
-       (m.home.name === b.team && m.away.name === a.team))
-    );
+    const h2h = bracket.matches.find(m => {
+      if (m.groupId !== groupId || m.homeScore === undefined || m.awayScore === undefined) return false;
+      const h = resolveTeamRef(m.home, bracket);
+      const w = resolveTeamRef(m.away, bracket);
+      return (h === a.team && w === b.team) || (h === b.team && w === a.team);
+    });
     if (!h2h || h2h.homeScore === h2h.awayScore) continue; // not played, or a draw
 
-    const aIsHome = h2h.home.name === a.team;
+    const aIsHome = resolveTeamRef(h2h.home, bracket) === a.team;
     const aWon = aIsHome ? h2h.homeScore! > h2h.awayScore! : h2h.awayScore! > h2h.homeScore!;
     if (!aWon) {
       list[i] = b;
@@ -440,6 +450,72 @@ export function appendSingleGroupPlacementPlayoffs(
   }
 
   return { ...bracket, matches: [...bracket.matches, ...newMatches] };
+}
+
+export interface WizardCrossGroupPlayoffLabels {
+  // Name for the placement group deciding overall places lowPlace..highPlace
+  // (e.g. 1-2 with 2 groups, 1-3 with 3 groups, then 3-4 / 4-6, ...).
+  placementRange: (lowPlace: number, highPlace: number) => string;
+}
+
+/**
+ * Appends one placement GROUP per rank tier across 2+ EQUAL-SIZE groups:
+ * for rank r, the one team holding rank r in each of the M groups plays a
+ * round-robin among themselves (just one game when M=2 — same rank vs
+ * same rank decides that pair directly; a genuine mini-league for M>=3),
+ * and that tier's own standings decide overall places (r-1)*M+1 through
+ * r*M. A new BracketGroup is created for each tier (so it gets its own
+ * standings table, same as any other group) with round-robin matches
+ * referencing groupStandingRef into each of the real groups.
+ *
+ * Different from appendCrossSeededPlayoffs, which only supports exactly 2
+ * groups via a semifinal+final structure — this pairs every rank directly
+ * with no semifinal, and generalizes to any group count. Caller is
+ * responsible for only offering this when there are 2+ groups all the
+ * same size.
+ */
+export function appendCrossGroupPlacementPlayoffs(
+  bracket: TournamentBracket,
+  labels: WizardCrossGroupPlayoffLabels
+): TournamentBracket {
+  const groupCount = bracket.groups.length;
+  if (groupCount < 2) return bracket;
+  const sizes = bracket.groups.map(g => teamsInGroup(bracket, g.id).length);
+  const teamsPerGroup = sizes[0];
+  if (teamsPerGroup < 1 || sizes.some(s => s !== teamsPerGroup)) return bracket;
+
+  let matchNumber = bracket.matches.length > 0 ? Math.max(...bracket.matches.map(m => m.matchNumber)) + 1 : 1;
+  const newGroups: BracketGroup[] = [];
+  const newMatches: BracketMatch[] = [];
+
+  // Lowest stakes first (the tier deciding the worst places), decisive
+  // tier (1st place) last — same running-order convention as every other
+  // playoff generator here, and matches scheduling order via matchNumber.
+  for (let rank = teamsPerGroup; rank >= 1; rank--) {
+    const lowPlace = (rank - 1) * groupCount + 1;
+    const highPlace = rank * groupCount;
+    const tierGroup: BracketGroup = { id: crypto.randomUUID(), name: labels.placementRange(lowPlace, highPlace) };
+    newGroups.push(tierGroup);
+
+    const refs = bracket.groups.map(g => groupStandingRef(g.id, rank));
+    for (let i = 0; i < refs.length; i++) {
+      for (let j = i + 1; j < refs.length; j++) {
+        newMatches.push({
+          id: crypto.randomUUID(),
+          matchNumber: matchNumber++,
+          groupId: tierGroup.id,
+          home: refs[i],
+          away: refs[j],
+        });
+      }
+    }
+  }
+
+  return {
+    ...bracket,
+    groups: [...bracket.groups, ...newGroups],
+    matches: [...bracket.matches, ...newMatches],
+  };
 }
 
 /**

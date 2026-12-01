@@ -32,6 +32,7 @@ import {
   buildGroupStageBracket,
   appendCrossSeededPlayoffs,
   appendSingleGroupPlacementPlayoffs,
+  appendCrossGroupPlacementPlayoffs,
   playoffPlacesForAdvanceCount,
   buildSingleEliminationBracket,
   buildDoubleEliminationBracket,
@@ -548,12 +549,18 @@ export default function CreateStandaloneTournament() {
       bracket = buildDoubleEliminationBracket(allTeamsFlat, eliminationLabels);
     } else if (selectedFormat.key === 'roundRobinPlacements') {
       bracket = buildGroupStageBracket(groupInputs);
-      if (groups.length === 1 && playoffEnabled) {
-        bracket = appendSingleGroupPlacementPlayoffs(bracket, {
-          thirdPlace: t('nominations.bracket.wizard.labelThirdPlace'),
-          final: t('nominations.bracket.wizard.labelFinal'),
-          placementFor: (place) => t('nominations.bracket.wizard.labelPlaceFor', { place }),
-        });
+      if (playoffEnabled) {
+        if (groups.length === 1) {
+          bracket = appendSingleGroupPlacementPlayoffs(bracket, {
+            thirdPlace: t('nominations.bracket.wizard.labelThirdPlace'),
+            final: t('nominations.bracket.wizard.labelFinal'),
+            placementFor: (place) => t('nominations.bracket.wizard.labelPlaceFor', { place }),
+          });
+        } else if (groups.length >= 2 && groups.every(g => g.length === groups[0].length) && groups[0].length > 0) {
+          bracket = appendCrossGroupPlacementPlayoffs(bracket, {
+            placementRange: (low, high) => t('nominations.bracket.wizard.labelPlacementRange', { low, high }),
+          });
+        }
       }
     } else {
       // Custom format — no auto-generated matches; whatever was built by hand
@@ -1356,25 +1363,32 @@ export default function CreateStandaloneTournament() {
               {selectedFormat?.key === 'groupsPlayoffs' && groups.length !== 2 && (
                 <p className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.playoffsUnavailableNote')}</p>
               )}
-              {selectedFormat?.key === 'roundRobinPlacements' && groups.length === 1 && allTeamsFlat.length % 2 === 0 && (
-                <div className="pt-2 border-t border-white/5">
-                  <label className="flex items-center gap-2 px-3 py-2 bg-app-secondary rounded-xl border border-white/10 cursor-pointer">
-                    <input type="checkbox" checked={playoffEnabled} onChange={e => setPlayoffEnabled(e.target.checked)} />
-                    <span className="text-xs text-text-primary">{t('nominations.bracket.wizard.enablePlacementGames')}</span>
-                  </label>
-                  {playoffEnabled && (
-                    <p className="text-[10px] text-text-muted mt-1.5">
-                      {t('nominations.bracket.wizard.placementGamesHint', { count: allTeamsFlat.length })}
-                    </p>
-                  )}
-                </div>
-              )}
-              {selectedFormat?.key === 'roundRobinPlacements' && groups.length !== 1 && (
-                <p className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.placementGamesSingleGroupOnly')}</p>
-              )}
-              {selectedFormat?.key === 'roundRobinPlacements' && groups.length === 1 && allTeamsFlat.length % 2 !== 0 && (
-                <p className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.placementGamesNeedsEvenTeams')}</p>
-              )}
+              {selectedFormat?.key === 'roundRobinPlacements' && (() => {
+                const equalGroups = groups.length >= 1 && groups.every(g => g.length === groups[0].length) && groups[0].length > 0;
+                const singleGroupEven = groups.length === 1 && allTeamsFlat.length % 2 === 0;
+                const multiGroupEqual = groups.length >= 2 && equalGroups;
+                if (singleGroupEven || multiGroupEqual) {
+                  return (
+                    <div className="pt-2 border-t border-white/5">
+                      <label className="flex items-center gap-2 px-3 py-2 bg-app-secondary rounded-xl border border-white/10 cursor-pointer">
+                        <input type="checkbox" checked={playoffEnabled} onChange={e => setPlayoffEnabled(e.target.checked)} />
+                        <span className="text-xs text-text-primary">{t('nominations.bracket.wizard.enablePlacementGames')}</span>
+                      </label>
+                      {playoffEnabled && (
+                        <p className="text-[10px] text-text-muted mt-1.5">
+                          {singleGroupEven
+                            ? t('nominations.bracket.wizard.placementGamesHint', { count: allTeamsFlat.length })
+                            : t('nominations.bracket.wizard.placementGamesCrossGroupHint', { groupCount: groups.length, perGroup: groups[0].length })}
+                        </p>
+                      )}
+                    </div>
+                  );
+                }
+                if (groups.length === 1) {
+                  return <p className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.placementGamesNeedsEvenTeams')}</p>;
+                }
+                return <p className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.placementGamesNeedsEqualGroups')}</p>;
+              })()}
               {(selectedFormat?.key === 'singleElimination' || selectedFormat?.key === 'doubleElimination') && groups.length > 1 && (
                 <p className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.standaloneEliminationIgnoresGroups')}</p>
               )}

@@ -2237,8 +2237,9 @@
         "labelPlaceFor": "{{place}}th Place",
         "enablePlacementGames": "Generate placement games",
         "placementGamesHint": "Placement games will be created for all {{count}} teams based on the final-standings table (Final, 3rd place, 5th place, ...).",
-        "placementGamesSingleGroupOnly": "Placement games are only available for exactly 1 group.",
+        "placementGamesCrossGroupHint": "Games will be created between teams at the same position across groups (e.g. 1st of group A vs 1st of group B decides overall 1st-{{groupCount}}th place) — for {{groupCount}} groups of {{perGroup}} teams each. With 3+ groups this is a small round-robin among the same-position teams.",
         "placementGamesNeedsEvenTeams": "Placement games need an even number of teams in the group.",
+        "placementGamesNeedsEqualGroups": "Cross-group placement games need the same number of teams in every group.",
         "playoffsUnavailableNote": "Auto-generated playoffs are only offered for exactly 2 groups — you can still add playoff matches manually afterward.",
         "scheduleTitle": "Schedule (optional)",
         "scheduleDescription": "Automatically assign a start time to every match.",
@@ -2377,7 +2378,7 @@
           },
           "roundRobinPlacements": {
             "name": "Round robin + placements",
-            "description": "One group, every team plays every other once, then placement games decided by the final standings — Final (1st-2nd), 3rd place (3rd-4th), 5th place (5th-6th), and so on. Only available for exactly 1 group with an even number of teams."
+            "description": "Round-robin within each group, then placement games decided by the standings tables. With 1 group and an even team count: Final (1st-2nd), 3rd place, 5th place, and so on. With 2+ equal-size groups: teams at the same position in every group play each other for the overall placement (e.g. the two group winners play for 1st-2nd)."
           }
         }
       }

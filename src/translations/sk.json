@@ -2237,8 +2237,9 @@
         "labelPlaceFor": "O {{place}}. miesto",
         "enablePlacementGames": "Generovať zápasy o umiestnenie",
         "placementGamesHint": "Vytvoria sa zápasy o umiestnenie pre všetkých {{count}} tímov podľa tabuľky po základnej časti (Finále, o 3. miesto, o 5. miesto, ...).",
-        "placementGamesSingleGroupOnly": "Zápasy o umiestnenie sú dostupné iba pre presne 1 skupinu.",
+        "placementGamesCrossGroupHint": "Vytvoria sa zápasy medzi tímami na rovnakej pozícii naprieč skupinami (napr. 1. miesto skupiny A vs 1. miesto skupiny B rozhodne o celkovom 1.-{{groupCount}}. mieste) — pre {{groupCount}} skupín po {{perGroup}} tímoch. Pri 3 a viac skupinách ide o minimalistickú vzájomnú tabuľku medzi tímami na rovnakej pozícii.",
         "placementGamesNeedsEvenTeams": "Zápasy o umiestnenie potrebujú párny počet tímov v skupine.",
+        "placementGamesNeedsEqualGroups": "Zápasy o umiestnenie naprieč skupinami potrebujú rovnaký počet tímov v každej skupine.",
         "playoffsUnavailableNote": "Automatické generovanie play-off je dostupné iba pre presne 2 skupiny — zápasy play-off môžete pridať aj ručne neskôr.",
         "scheduleTitle": "Rozpis (voliteľné)",
         "scheduleDescription": "Automaticky priradiť čas začiatku každému zápasu.",
@@ -2377,7 +2378,7 @@
           },
           "roundRobinPlacements": {
             "name": "Každý s každým + o umiestnenie",
-            "description": "Jedna skupina, každý s každým, potom zápasy o umiestnenie podľa tabuľky po základnej časti — Finále (1. - 2.), o 3. miesto (3. - 4.), o 5. miesto (5. - 6.) atď. Dostupné iba pre presne 1 skupinu s párnym počtom tímov."
+            "description": "Každý s každým v rámci skupín, potom zápasy o umiestnenie podľa tabuliek. Pri 1 skupine s párnym počtom tímov: Finále (1.-2.), o 3. miesto, o 5. miesto atď. Pri 2 a viac rovnako veľkých skupinách: tímy na rovnakej pozícii z každej skupiny hrajú spolu o celkové umiestnenie (napr. víťazi skupín A a B o 1.-2. miesto)."
           }
         }
       }
