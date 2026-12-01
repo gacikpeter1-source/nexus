@@ -31,6 +31,7 @@ import {
   randomlySplitIntoGroups,
   buildGroupStageBracket,
   appendCrossSeededPlayoffs,
+  appendSingleGroupPlacementPlayoffs,
   playoffPlacesForAdvanceCount,
   buildSingleEliminationBracket,
   buildDoubleEliminationBracket,
@@ -545,6 +546,15 @@ export default function CreateStandaloneTournament() {
       bracket = buildSingleEliminationBracket(allTeamsFlat, eliminationLabels);
     } else if (selectedFormat.key === 'doubleElimination') {
       bracket = buildDoubleEliminationBracket(allTeamsFlat, eliminationLabels);
+    } else if (selectedFormat.key === 'roundRobinPlacements') {
+      bracket = buildGroupStageBracket(groupInputs);
+      if (groups.length === 1 && playoffEnabled) {
+        bracket = appendSingleGroupPlacementPlayoffs(bracket, {
+          thirdPlace: t('nominations.bracket.wizard.labelThirdPlace'),
+          final: t('nominations.bracket.wizard.labelFinal'),
+          placementFor: (place) => t('nominations.bracket.wizard.labelPlaceFor', { place }),
+        });
+      }
     } else {
       // Custom format — no auto-generated matches; whatever was built by hand
       // in the schedule step (customMatches) becomes the match list. Each
@@ -1345,6 +1355,25 @@ export default function CreateStandaloneTournament() {
               )}
               {selectedFormat?.key === 'groupsPlayoffs' && groups.length !== 2 && (
                 <p className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.playoffsUnavailableNote')}</p>
+              )}
+              {selectedFormat?.key === 'roundRobinPlacements' && groups.length === 1 && allTeamsFlat.length % 2 === 0 && (
+                <div className="pt-2 border-t border-white/5">
+                  <label className="flex items-center gap-2 px-3 py-2 bg-app-secondary rounded-xl border border-white/10 cursor-pointer">
+                    <input type="checkbox" checked={playoffEnabled} onChange={e => setPlayoffEnabled(e.target.checked)} />
+                    <span className="text-xs text-text-primary">{t('nominations.bracket.wizard.enablePlacementGames')}</span>
+                  </label>
+                  {playoffEnabled && (
+                    <p className="text-[10px] text-text-muted mt-1.5">
+                      {t('nominations.bracket.wizard.placementGamesHint', { count: allTeamsFlat.length })}
+                    </p>
+                  )}
+                </div>
+              )}
+              {selectedFormat?.key === 'roundRobinPlacements' && groups.length !== 1 && (
+                <p className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.placementGamesSingleGroupOnly')}</p>
+              )}
+              {selectedFormat?.key === 'roundRobinPlacements' && groups.length === 1 && allTeamsFlat.length % 2 !== 0 && (
+                <p className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.placementGamesNeedsEvenTeams')}</p>
               )}
               {(selectedFormat?.key === 'singleElimination' || selectedFormat?.key === 'doubleElimination') && groups.length > 1 && (
                 <p className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.standaloneEliminationIgnoresGroups')}</p>

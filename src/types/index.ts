@@ -1345,7 +1345,7 @@ export interface PublicTournament {
 // mirrors it into the SAME tournamentPublic collection used by club
 // tournaments, keyed by this document's id — the /tv/:id page doesn't
 // need to know or care which kind of tournament it came from.
-export type TournamentFormatKey = 'roundRobin' | 'singleElimination' | 'doubleElimination' | 'groupsPlayoffs' | 'custom';
+export type TournamentFormatKey = 'roundRobin' | 'singleElimination' | 'doubleElimination' | 'groupsPlayoffs' | 'roundRobinPlacements' | 'custom';
 
 export interface TournamentFormat {
   id: string;

@@ -390,6 +390,58 @@ export function appendCrossSeededPlayoffs(
   return { ...bracket, matches: [...bracket.matches, ...newMatches] };
 }
 
+export interface WizardSingleGroupPlayoffLabels {
+  final: string;
+  thirdPlace: string;
+  // Label for the game deciding the pair starting at `place` (place vs
+  // place+1) — e.g. place=5 → "O 5. miesto". Covers every tier below the
+  // final/bronze.
+  placementFor: (place: number) => string;
+}
+
+/**
+ * Appends one placement game per pair of adjacent final standings within a
+ * SINGLE round-robin group — final (1v2), third-place (3v4), then one more
+ * game per remaining pair (5v6, 7v8, ...), covering every team in the
+ * group. Unlike appendCrossSeededPlayoffs (which cross-seeds between
+ * exactly two groups into semifinals), there's no semifinal here —
+ * standings alone decide both sides of every placement game, the same way
+ * a standard single round-robin tournament settles every final rank in one
+ * closing round (see e.g. a 6-team cup: O 5. miesto, O 3. miesto, Finále).
+ * Caller is responsible for only offering this when there's exactly one
+ * group with an even team count — an odd count leaves one team unpaired,
+ * so this returns the bracket unchanged rather than guessing what to do
+ * with it.
+ */
+export function appendSingleGroupPlacementPlayoffs(
+  bracket: TournamentBracket,
+  labels: WizardSingleGroupPlayoffLabels
+): TournamentBracket {
+  if (bracket.groups.length !== 1) return bracket;
+  const group = bracket.groups[0];
+  const teamCount = teamsInGroup(bracket, group.id).length;
+  if (teamCount < 2 || teamCount % 2 !== 0) return bracket;
+
+  let matchNumber = bracket.matches.length > 0 ? Math.max(...bracket.matches.map(m => m.matchNumber)) + 1 : 1;
+  const newMatches: BracketMatch[] = [];
+
+  // Lowest stakes first, final last — e.g. for 6 teams: place=5 (O 5.
+  // miesto), place=3 (O 3. miesto), place=1 (Finále) — matching both the
+  // usual running order of these events and, via matchNumber, the
+  // schedule's own display/scheduling order.
+  for (let place = teamCount - 1; place >= 1; place -= 2) {
+    newMatches.push({
+      id: crypto.randomUUID(),
+      matchNumber: matchNumber++,
+      label: place === 1 ? labels.final : place === 3 ? labels.thirdPlace : labels.placementFor(place),
+      home: groupStandingRef(group.id, place),
+      away: groupStandingRef(group.id, place + 1),
+    });
+  }
+
+  return { ...bracket, matches: [...bracket.matches, ...newMatches] };
+}
+
 /**
  * Stamps sequential `startTime` values onto every match in matchNumber
  * order, starting at `firstStartTime` and advancing by `minutesPerGame` each

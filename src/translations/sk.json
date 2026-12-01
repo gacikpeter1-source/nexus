@@ -2234,6 +2234,11 @@
         "labelThirdPlace": "O 3. miesto",
         "labelFinal": "Finále",
         "labelPlacementRange": "O {{low}}.-{{high}}. miesto",
+        "labelPlaceFor": "O {{place}}. miesto",
+        "enablePlacementGames": "Generovať zápasy o umiestnenie",
+        "placementGamesHint": "Vytvoria sa zápasy o umiestnenie pre všetkých {{count}} tímov podľa tabuľky po základnej časti (Finále, o 3. miesto, o 5. miesto, ...).",
+        "placementGamesSingleGroupOnly": "Zápasy o umiestnenie sú dostupné iba pre presne 1 skupinu.",
+        "placementGamesNeedsEvenTeams": "Zápasy o umiestnenie potrebujú párny počet tímov v skupine.",
         "playoffsUnavailableNote": "Automatické generovanie play-off je dostupné iba pre presne 2 skupiny — zápasy play-off môžete pridať aj ručne neskôr.",
         "scheduleTitle": "Rozpis (voliteľné)",
         "scheduleDescription": "Automaticky priradiť čas začiatku každému zápasu.",
@@ -2369,6 +2374,10 @@
           "groupsPlayoffs": {
             "name": "Skupiny + play-off",
             "description": "Skupinová fáza každý s každým, potom víťazi/druhí zo skupín postupujú do vyraďovacieho pavúka. Automatické generovanie play-off je dostupné iba pre presne 2 skupiny."
+          },
+          "roundRobinPlacements": {
+            "name": "Každý s každým + o umiestnenie",
+            "description": "Jedna skupina, každý s každým, potom zápasy o umiestnenie podľa tabuľky po základnej časti — Finále (1. - 2.), o 3. miesto (3. - 4.), o 5. miesto (5. - 6.) atď. Dostupné iba pre presne 1 skupinu s párnym počtom tímov."
           }
         }
       }
