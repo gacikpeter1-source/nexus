@@ -155,6 +155,19 @@ export function resolveTeamRef(ref: BracketTeamRef, bracket: TournamentBracket):
     const group = bracket.groups.find(g => g.id === ref.group);
     const placeholder = `${group?.name || ref.group || '?'}${ref.position ?? ''}`;
     if (!group || !ref.position) return placeholder;
+
+    // Don't resolve to a real team until every one of this group's own
+    // matches has a result — computeGroupStandings otherwise still
+    // returns a full, specifically-ordered table from 0-0/alphabetical
+    // sorting alone, so a placement game (final, O 3. miesto, ...) would
+    // show two concrete, real-looking team names well before the group
+    // stage decides who they actually are. "TBD" here mirrors the
+    // matchWinner/matchLoser placeholders below for the same reason.
+    const groupMatches = bracket.matches.filter(m => m.groupId === group.id);
+    const stageDecided = groupMatches.length > 0 &&
+      groupMatches.every(m => m.homeScore !== undefined && m.awayScore !== undefined && !m.live);
+    if (!stageDecided) return 'TBD';
+
     const standings = computeGroupStandings(bracket, group.id);
     return standings[ref.position - 1]?.team || placeholder;
   }
