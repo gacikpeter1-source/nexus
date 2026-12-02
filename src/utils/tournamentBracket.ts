@@ -231,13 +231,37 @@ export function allSurfaces(rinks: TournamentRink[]): string[] {
   return rinks.flatMap(rinkSurfaces);
 }
 
-/** Every unique unordered pair from a list of team names (single round-robin), in stable order. */
+/**
+ * Every unique unordered pair from a list of team names (single
+ * round-robin), ordered round-by-round via the standard "circle method" —
+ * one team fixed, the rest rotating one step after each round — rather
+ * than simply nesting "i plays j for every j > i". The naive nesting lists
+ * every one of the first team's games before anyone else's second game,
+ * so with one rink that team plays 5 games in a row at the very start of
+ * the day while the others sit idle; the circle method spreads every
+ * team's games out evenly across the whole schedule instead, matching how
+ * a real tournament's time slots are actually run. An odd team count gets
+ * a bye that rotates the same way and is simply dropped from the output.
+ */
 export function roundRobinPairs(teamNames: string[]): [string, string][] {
+  if (teamNames.length < 2) return [];
+
+  const items: (string | null)[] = teamNames.length % 2 !== 0 ? [...teamNames, null] : [...teamNames];
+  const size = items.length; // always even
+  const fixed = items[0];
+  let rotating = items.slice(1);
+  const m = rotating.length; // always odd (size - 1)
+
   const pairs: [string, string][] = [];
-  for (let i = 0; i < teamNames.length; i++) {
-    for (let j = i + 1; j < teamNames.length; j++) {
-      pairs.push([teamNames[i], teamNames[j]]);
+  for (let round = 0; round < size - 1; round++) {
+    const roundPairs: [string | null, string | null][] = [[fixed, rotating[0]]];
+    for (let i = 1; i <= (m - 1) / 2; i++) {
+      roundPairs.push([rotating[i], rotating[m - i]]);
     }
+    for (const [a, b] of roundPairs) {
+      if (a !== null && b !== null) pairs.push([a, b]);
+    }
+    rotating = [rotating[m - 1], ...rotating.slice(0, m - 1)];
   }
   return pairs;
 }
