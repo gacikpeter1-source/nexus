@@ -22,6 +22,8 @@ import {
   deleteStandaloneTournament,
   ensureTvShortCode,
   finalizeStandaloneTournamentStats,
+  addTournamentManager,
+  removeTournamentManager,
 } from '../../services/firebase/standaloneTournaments';
 import { getUserClubs } from '../../services/firebase/clubs';
 import TournamentBracketSection from '../../components/team/TournamentBracketSection';
@@ -65,6 +67,15 @@ export default function StandaloneTournamentDetail() {
   // firestore.rules.
   const [isClubStaff, setIsClubStaff] = useState(false);
 
+  // Co-managers (StandaloneTournament.managerIds) — added by email, get
+  // the same full access as the creator. managerProfiles resolves each id
+  // to a display email/name once, refreshed whenever the list changes.
+  const [managerEmail, setManagerEmail] = useState('');
+  const [addingManager, setAddingManager] = useState(false);
+  const [addManagerError, setAddManagerError] = useState('');
+  const [removingManagerId, setRemovingManagerId] = useState<string | null>(null);
+  const [managerProfiles, setManagerProfiles] = useState<Record<string, { email?: string; name?: string }>>({});
+
   useEffect(() => {
     if (!tournamentId) return;
     const unsub = subscribeToStandaloneTournament(tournamentId, t => {
@@ -94,6 +105,22 @@ export default function StandaloneTournamentDetail() {
       })
       .catch(err => { console.error('StandaloneTournamentDetail: club staff check failed', err); setIsClubStaff(false); });
   }, [user, tournament?.clubId]);
+
+  useEffect(() => {
+    const ids = tournament?.managerIds || [];
+    if (ids.length === 0) return;
+    Promise.all(ids.map(id => getDoc(doc(db, 'users', id)).then(snap => [id, snap.exists() ? snap.data() : null] as const)))
+      .then(entries => {
+        setManagerProfiles(prev => {
+          const next = { ...prev };
+          for (const [id, data] of entries) {
+            if (data) next[id] = { email: data.email, name: data.displayName || data.name };
+          }
+          return next;
+        });
+      })
+      .catch(err => console.error('StandaloneTournamentDetail: resolve managers failed', err));
+  }, [tournament?.managerIds]);
 
   // Backfill a short TV code for tournaments created before it existed —
   // the subscription above picks up the write and re-renders once it lands.
@@ -128,7 +155,11 @@ export default function StandaloneTournamentDetail() {
   }
 
   const isOwner = !!user && (tournament.creatorId === user.id || user.role === 'admin');
-  const canManage = isOwner || isClubStaff;
+  const isManager = !!user && (tournament.managerIds || []).includes(user.id);
+  const canManage = isOwner || isClubStaff || isManager;
+  // Adding/removing co-managers is creator/admin-only (not a general
+  // canManage power) — see StandaloneTournament.managerIds.
+  const canManageManagers = isOwner;
   const selectedEditClub = myClubs.find(c => c.id === editClubId);
   const mobileUrl = `${getShareableOrigin()}/tournament/${tournamentId}`;
   const tvUrl = `${getShareableOrigin()}/tv/${tournamentId}`;
@@ -183,6 +214,39 @@ export default function StandaloneTournamentDetail() {
       console.error('StandaloneTournamentDetail: delete failed', err);
       alert(t('nominations.errors.bracketSaveFailed'));
       setDeleting(false);
+    }
+  };
+
+  const handleAddManager = async () => {
+    if (!tournamentId || !managerEmail.trim()) return;
+    setAddingManager(true);
+    setAddManagerError('');
+    try {
+      await addTournamentManager(tournamentId, managerEmail.trim());
+      setManagerEmail('');
+    } catch (err) {
+      const code = err instanceof Error ? err.message : '';
+      setAddManagerError(
+        code === 'NO_ACCOUNT_WITH_EMAIL' ? t('nominations.errors.managerNoAccount')
+        : code === 'ALREADY_CREATOR' ? t('nominations.errors.managerAlreadyCreator')
+        : code === 'ALREADY_MANAGER' ? t('nominations.errors.managerAlreadyAdded')
+        : t('nominations.errors.bracketSaveFailed')
+      );
+    } finally {
+      setAddingManager(false);
+    }
+  };
+
+  const handleRemoveManager = async (userId: string) => {
+    if (!tournamentId) return;
+    setRemovingManagerId(userId);
+    try {
+      await removeTournamentManager(tournamentId, userId);
+    } catch (err) {
+      console.error('StandaloneTournamentDetail: remove manager failed', err);
+      alert(t('nominations.errors.bracketSaveFailed'));
+    } finally {
+      setRemovingManagerId(null);
     }
   };
 
@@ -383,6 +447,55 @@ export default function StandaloneTournamentDetail() {
             sport={tournament.sport}
             onUpdateBracket={bracket => updateStandaloneTournamentBracket(tournamentId!, bracket)}
           />
+        )}
+
+        {canManageManagers && (
+          <div className="bg-app-card shadow-card rounded-2xl border border-white/10 p-4 sm:p-5 space-y-3">
+            <div>
+              <h2 className="text-sm font-bold text-text-primary">{t('nominations.bracket.wizard.managersTitle')}</h2>
+              <p className="text-xs text-text-secondary mt-0.5">{t('nominations.bracket.wizard.managersDesc')}</p>
+            </div>
+            {(tournament.managerIds || []).length > 0 && (
+              <div className="space-y-1.5">
+                {(tournament.managerIds || []).map(id => {
+                  const profile = managerProfiles[id];
+                  return (
+                    <div key={id} className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-app-secondary rounded-lg border border-white/10">
+                      <span className="text-xs text-text-primary truncate">{profile?.name || profile?.email || id}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveManager(id)}
+                        disabled={removingManagerId === id}
+                        className="flex-shrink-0 p-1 text-text-muted hover:text-chart-pink transition-colors disabled:opacity-50"
+                        title={t('common.remove')}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <input
+                type="email"
+                value={managerEmail}
+                onChange={e => { setManagerEmail(e.target.value); setAddManagerError(''); }}
+                placeholder={t('nominations.bracket.wizard.managersEmailPlaceholder')}
+                disabled={addingManager}
+                className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-app-secondary border border-white/10 rounded-lg text-text-primary disabled:opacity-50"
+              />
+              <button
+                type="button"
+                onClick={handleAddManager}
+                disabled={addingManager || !managerEmail.trim()}
+                className="flex-shrink-0 px-2.5 py-1.5 text-xs font-semibold bg-app-cyan/20 border border-app-cyan text-app-cyan rounded-lg disabled:opacity-30"
+              >
+                + {t('nominations.bracket.wizard.managersAdd')}
+              </button>
+            </div>
+            {addManagerError && <p className="text-[10px] text-chart-pink">{addManagerError}</p>}
+          </div>
         )}
 
         {canManage && !tournament.combatBracket && tournament.bracket && allTeams(tournament.bracket).length > 0 && (

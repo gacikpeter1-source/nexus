@@ -21,9 +21,12 @@ import {
   query,
   where,
   orderBy,
+  limit,
   Timestamp,
   onSnapshot,
   Unsubscribe,
+  arrayUnion,
+  arrayRemove,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../config/firebase';
@@ -128,6 +131,55 @@ export async function getClubStandaloneTournaments(clubId: string): Promise<Stan
   );
   const snap = await getDocs(q);
   return snap.docs.map(d => ({ id: d.id, ...d.data() } as StandaloneTournament));
+}
+
+/** Tournaments this user co-manages (see StandaloneTournament.managerIds) —
+ * shown on the Tools > Tournaments hub to a manager the creator added, not
+ * just the creator or linked-club staff. */
+export async function getManagedStandaloneTournaments(userId: string): Promise<StandaloneTournament[]> {
+  const q = query(
+    collection(db, 'tournaments'),
+    where('managerIds', 'array-contains', userId)
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map(d => ({ id: d.id, ...d.data() } as StandaloneTournament));
+}
+
+/**
+ * Adds a co-manager by email — looks up that address in `users` (anyone's
+ * profile is readable, see firestore.rules) and, if found, grants them the
+ * same full management access as the creator (see StandaloneTournament.
+ * managerIds). Throws a clear error if nobody with that email has a Nexus
+ * account yet, or if they're already the creator/a manager.
+ */
+export async function addTournamentManager(tournamentId: string, email: string): Promise<void> {
+  const normalized = email.trim().toLowerCase();
+  const usersSnap = await getDocs(query(collection(db, 'users'), where('email', '==', normalized), limit(1)));
+  if (usersSnap.empty) {
+    throw new Error('NO_ACCOUNT_WITH_EMAIL');
+  }
+  const userId = usersSnap.docs[0].id;
+
+  const tournamentSnap = await getDoc(doc(db, 'tournaments', tournamentId));
+  const tournament = tournamentSnap.data() as StandaloneTournament | undefined;
+  if (tournament?.creatorId === userId) {
+    throw new Error('ALREADY_CREATOR');
+  }
+  if ((tournament?.managerIds || []).includes(userId)) {
+    throw new Error('ALREADY_MANAGER');
+  }
+
+  await updateDoc(doc(db, 'tournaments', tournamentId), {
+    managerIds: arrayUnion(userId),
+    updatedAt: Timestamp.now(),
+  });
+}
+
+export async function removeTournamentManager(tournamentId: string, userId: string): Promise<void> {
+  await updateDoc(doc(db, 'tournaments', tournamentId), {
+    managerIds: arrayRemove(userId),
+    updatedAt: Timestamp.now(),
+  });
 }
 
 export async function updateStandaloneTournamentBracket(tournamentId: string, bracket: TournamentBracket): Promise<void> {

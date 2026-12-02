@@ -1383,6 +1383,13 @@ export interface StandaloneTournament {
   backgroundImageUrl?: string;
   creatorId: string;
   creatorEmail?: string; // where the "your tournament is ready" link + QR gets sent
+  // Co-managers the creator added by email (see addTournamentManager) — get
+  // the same full access as the creator over the tournament's own content
+  // (bracket edits, finalize stats, team links), without needing a linked
+  // club. Only the original creator (or an admin) can add/remove managers
+  // themselves — this list is not itself self-service, so a manager can't
+  // lock the creator out or add further managers on their own.
+  managerIds?: string[];
   siteOrigin?: string;   // window.location.origin at creation time — lets the create-email
                           // Cloud Function build the right /tv/{id} link without hardcoding a domain
   // formatId/formatKey/bracket: team-score tournaments (groups + matches with a

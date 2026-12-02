@@ -2270,12 +2270,13 @@ exports.finalizeStandaloneTournamentStats = (0, https_1.onCall)(async (request) 
         throw new https_1.HttpsError('not-found', 'Tournament not found.');
     }
     const tournament = tSnap.data();
-    if (tournament['creatorId'] !== request.auth.uid) {
+    const managerIds = tournament['managerIds'] || [];
+    if (tournament['creatorId'] !== request.auth.uid && !managerIds.includes(request.auth.uid)) {
         const requesterSnap = await db.collection('users').doc(request.auth.uid).get();
         const requester = requesterSnap.data();
         const isAdminUser = (requester === null || requester === void 0 ? void 0 : requester['role']) === 'admin' || (requester === null || requester === void 0 ? void 0 : requester['isSuperAdmin']) === true;
         if (!isAdminUser) {
-            throw new https_1.HttpsError('permission-denied', 'Only the tournament organizer can finalize stats.');
+            throw new https_1.HttpsError('permission-denied', 'Only the tournament organizer (or a co-manager) can finalize stats.');
         }
     }
     const linkedTeams = tournament['linkedTeams'] || {};

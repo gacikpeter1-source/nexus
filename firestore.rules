@@ -866,11 +866,23 @@ service cloud.firestore {
               (t.clubId != null && (isClubOwner(t.clubId) || isTrainer(t.clubId) || isAssistant(t.clubId))));
     }
 
+    // Adds co-managers (StandaloneTournament.managerIds, added by email via
+    // addTournamentManager) on top of isStandaloneTournamentStaff — same
+    // full access to the tournament's own content, but NOT delete and not
+    // managerIds itself (see the update rule below): a manager can't lock
+    // out the creator or add further managers on their own.
+    function isStandaloneTournamentManager(t) {
+      return isStandaloneTournamentStaff(t) || request.auth.uid in t.get('managerIds', []);
+    }
+
     match /tournaments/{tournamentId} {
-      allow read: if isStandaloneTournamentStaff(resource.data);
+      allow read: if isStandaloneTournamentManager(resource.data);
       allow create: if isStaffRole() &&
                        request.resource.data.creatorId == request.auth.uid;
-      allow update, delete: if isStandaloneTournamentStaff(resource.data);
+      allow update: if isStandaloneTournamentManager(resource.data) &&
+                       (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['managerIds']) ||
+                        isStandaloneTournamentStaff(resource.data));
+      allow delete: if isStandaloneTournamentStaff(resource.data);
     }
 
     // Short numeric codes (/t/:code) redirecting to a standalone tournament's

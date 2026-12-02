@@ -2664,12 +2664,13 @@ export const finalizeStandaloneTournamentStats = onCall(async (request) => {
   }
   const tournament = tSnap.data()!;
 
-  if (tournament['creatorId'] !== request.auth.uid) {
+  const managerIds: string[] = tournament['managerIds'] || [];
+  if (tournament['creatorId'] !== request.auth.uid && !managerIds.includes(request.auth.uid)) {
     const requesterSnap = await db.collection('users').doc(request.auth.uid).get();
     const requester = requesterSnap.data();
     const isAdminUser = requester?.['role'] === 'admin' || requester?.['isSuperAdmin'] === true;
     if (!isAdminUser) {
-      throw new HttpsError('permission-denied', 'Only the tournament organizer can finalize stats.');
+      throw new HttpsError('permission-denied', 'Only the tournament organizer (or a co-manager) can finalize stats.');
     }
   }
 

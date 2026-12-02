@@ -12,7 +12,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import Container from '../../components/layout/Container';
 import { getUserClubs } from '../../services/firebase/clubs';
 import { getClubTournaments } from '../../services/firebase/nominations';
-import { getMyStandaloneTournaments, getClubStandaloneTournaments } from '../../services/firebase/standaloneTournaments';
+import { getMyStandaloneTournaments, getClubStandaloneTournaments, getManagedStandaloneTournaments } from '../../services/firebase/standaloneTournaments';
 import {
   getMyTournamentRegistrations,
   getClubRegistrationEntries,
@@ -74,12 +74,16 @@ export default function TournamentTemplates() {
   // Tournaments the user created, plus ones linked (see
   // StandaloneTournament.clubId) to any club they're staff of — e.g. a
   // trainer who didn't create the tournament themselves but whose club it
-  // was linked to afterward.
+  // was linked to afterward — plus ones they were added to as a co-manager
+  // (StandaloneTournament.managerIds), which needs no staff role at all:
+  // this one query is the reason this whole effect (and the page's own
+  // access gate below) doesn't require isStaff.
   useEffect(() => {
-    if (!user || !isStaff) return;
+    if (!user) return;
     setLoadingStandalone(true);
     Promise.all([
       getMyStandaloneTournaments(user.id),
+      getManagedStandaloneTournaments(user.id),
       ...clubs.map(c => getClubStandaloneTournaments(c.id!)),
     ])
       .then(lists => {
@@ -91,7 +95,7 @@ export default function TournamentTemplates() {
       })
       .catch(err => console.error('TournamentTemplates: load standalone tournaments failed', err))
       .finally(() => setLoadingStandalone(false));
-  }, [user?.id, isStaff, clubs]);
+  }, [user?.id, clubs]);
 
   useEffect(() => {
     if (!user || !isStaff) return;
@@ -118,15 +122,30 @@ export default function TournamentTemplates() {
     })();
   }, [user?.id, isStaff, user?.clubIds]);
 
+  // A plain non-staff account still gets in here if they manage at least
+  // one standalone tournament (StandaloneTournament.managerIds) — wait for
+  // that check to finish before deciding there's truly nothing for them,
+  // so a real manager never flashes "no access" while it's still loading.
   if (!isStaff) {
-    return (
-      <Container>
-        <div className="py-16 text-center">
-          <h1 className="text-lg font-bold text-text-primary mb-2">{t('tools.noAccess')}</h1>
-          <Link to="/" className="text-app-cyan hover:text-app-cyan/80">{t('nav.dashboard')}</Link>
-        </div>
-      </Container>
-    );
+    if (loadingStandalone) {
+      return (
+        <Container>
+          <div className="flex justify-center py-16">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-app-cyan" />
+          </div>
+        </Container>
+      );
+    }
+    if (standaloneTournaments.length === 0) {
+      return (
+        <Container>
+          <div className="py-16 text-center">
+            <h1 className="text-lg font-bold text-text-primary mb-2">{t('tools.noAccess')}</h1>
+            <Link to="/" className="text-app-cyan hover:text-app-cyan/80">{t('nav.dashboard')}</Link>
+          </div>
+        </Container>
+      );
+    }
   }
 
   const handleDownloadTemplate = () => {
@@ -179,7 +198,10 @@ export default function TournamentTemplates() {
           </select>
         )}
 
-        {/* Existing tournaments */}
+        {/* Existing tournaments — club-linked only, so a non-staff manager
+            (here only for a standalone tournament) never sees an empty,
+            irrelevant "no teams"/"no tournaments" card. */}
+        {isStaff && (
         <div className="bg-app-card rounded-2xl shadow-card border border-white/10 p-4 sm:p-5 space-y-2">
           <h2 className="text-sm font-bold text-text-primary">{t('tools.existingTournaments')}</h2>
           {loading ? (
@@ -208,9 +230,11 @@ export default function TournamentTemplates() {
             </div>
           )}
         </div>
+        )}
 
         {/* Create — a tournament belongs to one team (roster + bracket both
             live there), so creating one starts by picking which team */}
+        {isStaff && (
         <div className="bg-app-card rounded-2xl shadow-card border border-white/10 p-4 sm:p-5 space-y-2">
           <h2 className="text-sm font-bold text-text-primary">{t('tools.createTournament')}</h2>
           <p className="text-xs text-text-secondary">{t('tools.createTournamentDesc')}</p>
@@ -230,6 +254,7 @@ export default function TournamentTemplates() {
             </div>
           )}
         </div>
+        )}
 
         {/* Standalone tournaments — no club/team attached, own bracket/scoring
             tool, created through the guided setup wizard */}
@@ -281,7 +306,10 @@ export default function TournamentTemplates() {
         {/* Tournament Registration — a separate, additional way to line up a
             standalone tournament's teams: invite known clubs and let them
             accept/decline before the actual tournament exists. Does not
-            replace typing/pasting/Excel-importing teams directly. */}
+            replace typing/pasting/Excel-importing teams directly. Staff-only
+            (its own loading effect above never resolves for a non-staff
+            visitor, so showing this card to one would spin forever). */}
+        {isStaff && (
         <div className="bg-app-card rounded-2xl shadow-card border border-white/10 p-4 sm:p-5 space-y-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <h2 className="text-sm font-bold text-text-primary">{t('tournamentRegistration.sectionTitle')}</h2>
@@ -319,6 +347,7 @@ export default function TournamentTemplates() {
             </div>
           )}
         </div>
+        )}
       </div>
     </Container>
   );
