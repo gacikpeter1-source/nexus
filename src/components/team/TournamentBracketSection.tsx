@@ -163,13 +163,16 @@ export default function TournamentBracketSection({ id, bracket, isStaff, sport, 
         if (newAwayName && newAwayName !== resolveTeamRef(m.away, bracket)) {
           away = m.away.type === 'manual' ? { ...m.away, name: newAwayName } : { ...m.away, override: newAwayName };
         }
-        const updated: BracketMatch = {
-          ...m,
-          home,
-          away,
-          ...(homeScore === undefined || Number.isNaN(homeScore) ? {} : { homeScore }),
-          ...(awayScore === undefined || Number.isNaN(awayScore) ? {} : { awayScore }),
-        };
+        const updated: BracketMatch = { ...m, home, away };
+        // Clearing the score input (homeScore/awayScore both end up
+        // undefined here) must actually remove the field, not just skip
+        // overwriting it — `...m` above already carries whatever score was
+        // there before, so leaving it out of this object wouldn't drop it;
+        // same drop-the-key-entirely reasoning as live/startTime/sets below.
+        if (homeScore !== undefined && !Number.isNaN(homeScore)) updated.homeScore = homeScore;
+        else delete updated.homeScore;
+        if (awayScore !== undefined && !Number.isNaN(awayScore)) updated.awayScore = awayScore;
+        else delete updated.awayScore;
         // Never write `live`/`startTime`/`sets` as `undefined` — Firestore
         // rejects that — so drop the key entirely rather than setting it empty.
         if (liveInput) updated.live = true;
