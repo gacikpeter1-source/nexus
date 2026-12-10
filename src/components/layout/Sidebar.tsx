@@ -93,13 +93,18 @@ export default function Sidebar({ isMobileOpen, setIsMobileOpen }: SidebarProps)
       ),
     },
     {
-      name: 'Orders',
-      translationKey: 'nav.orders',
-      path: '/orders',
+      name: 'Tournaments',
+      translationKey: 'nav.tournaments',
+      // Same page Tools > Tournaments always linked to — this is just a
+      // direct, top-level shortcut to it (swapped places with Orders,
+      // which moved into Tools — see ToolsHub.tsx). roles: ['all'] since
+      // the page itself already lets in a non-staff standalone-tournament
+      // co-manager (see TournamentTemplates.tsx), not just club staff.
+      path: '/tools/tournaments',
       roles: ['all'],
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.562.562 0 00-.586 0l-4.725 2.885a.562.562 0 01-.84-.61l1.285-5.386a.563.563 0 00-.182-.557l-4.204-3.602a.562.562 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
         </svg>
       ),
     },

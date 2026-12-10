@@ -36,10 +36,10 @@ export default function ToolsHub() {
       desc: t('tools.trainingBoardDesc'),
     },
     {
-      to: '/tools/tournaments',
-      icon: '🏆',
-      title: t('tools.tournaments'),
-      desc: t('tools.tournamentsDesc'),
+      to: '/orders',
+      icon: '🧾',
+      title: t('tools.orders'),
+      desc: t('tools.ordersDesc'),
     },
     {
       to: '/tools/training-timer',

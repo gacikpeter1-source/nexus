@@ -19,6 +19,7 @@
     "logout": "Logout",
     "installApp": "Install App",
     "orders": "Orders",
+    "tournaments": "Tournaments",
     "help": "Help"
   },
   "help": {
@@ -66,7 +67,9 @@
     "rinkSchedule": "Facility Schedule",
     "rinkScheduleDesc": "Publish session times and room assignments to the club calendar and a public TV board",
     "cognitiveTraining": "Cognitive Training",
-    "cognitiveTrainingDesc": "Players solve tasks on a TV while exercising — trainer sees the answers and records results on their phone"
+    "cognitiveTrainingDesc": "Players solve tasks on a TV while exercising — trainer sees the answers and records results on their phone",
+    "orders": "Orders",
+    "ordersDesc": "Manage team orders and track responses"
   },
   "trainingTimer": {
     "title": "Training Timer",

@@ -19,6 +19,7 @@
     "logout": "Odhlásiť sa",
     "installApp": "Nainštalovať aplikáciu",
     "orders": "Objednávky",
+    "tournaments": "Turnaje",
     "help": "Pomocník"
   },
   "help": {
@@ -66,7 +67,9 @@
     "rinkSchedule": "Rozvrh ihrísk",
     "rinkScheduleDesc": "Publikujte časy tréningov a šatne do klubového kalendára a verejnej TV tabule",
     "cognitiveTraining": "Kognitívny tréning",
-    "cognitiveTrainingDesc": "Hráči riešia úlohy na TV počas cvičenia — tréner vidí odpovede a zapisuje výsledky z telefónu"
+    "cognitiveTrainingDesc": "Hráči riešia úlohy na TV počas cvičenia — tréner vidí odpovede a zapisuje výsledky z telefónu",
+    "orders": "Objednávky",
+    "ordersDesc": "Spravujte tímové objednávky a sledujte odpovede"
   },
   "trainingTimer": {
     "title": "Tréningový časovač",
