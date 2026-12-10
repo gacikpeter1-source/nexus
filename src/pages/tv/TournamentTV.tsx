@@ -209,6 +209,17 @@ export default function TournamentTV() {
       .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
   }, [bracket]);
 
+  // Most recently finished first — the "what just happened" strip, split
+  // out from "what's next" so a viewer tuning in mid-tournament sees both
+  // at a glance instead of scrolling a single long row of only-upcoming
+  // games to find the latest result.
+  const recentMatches = useMemo(() => {
+    if (!bracket) return [];
+    return bracket.matches
+      .filter(m => !m.live && m.homeScore !== undefined && m.awayScore !== undefined)
+      .sort((a, b) => (b.startTime || '').localeCompare(a.startTime || ''));
+  }, [bracket]);
+
   // Maintenance windows not yet over — merged into the upcoming strip by
   // clock time, same as the schedule list on the management page.
   const upcomingMaintenance = useMemo(() => {
@@ -327,6 +338,27 @@ export default function TournamentTV() {
                 <div className="live-grid">
                   {liveMatches.map(m => (
                     <LiveCard key={m.id} match={m} bracket={bracket} groupName={groupName} liveLabel={t('nominations.bracket.live')} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {recentMatches.length > 0 && (
+              <section>
+                <div className="section-label">{t('tv.recentResults')}<span className="rule" /></div>
+                <div className="upcoming-strip">
+                  {recentMatches.map(match => (
+                    <div className="up-card result" key={match.id}>
+                      {match.startTime && <div className="time">{match.startTime}</div>}
+                      <div className="matchup">
+                        {resolveTeamRef(match.home, bracket)} <b>{match.homeScore}</b>
+                        {' – '}
+                        <b>{match.awayScore}</b> {resolveTeamRef(match.away, bracket)}
+                      </div>
+                      {(match.surface || match.groupId || match.label) && (
+                        <div className="surface">{match.surface || groupName(match.groupId) || match.label}</div>
+                      )}
+                    </div>
                   ))}
                 </div>
               </section>

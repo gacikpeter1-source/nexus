@@ -469,6 +469,12 @@
   color: var(--gold);
 }
 
+/* Already-finished games — a result, not a countdown, so the accent-
+   colored clock (meant to draw the eye to what's coming) is toned down. */
+.tv-page .up-card.result { opacity: 0.88; }
+.tv-page .up-card.result .time { color: var(--ice-dim); }
+.tv-page .up-card.result .matchup b { color: var(--accent); }
+
 .tv-page .up-card .surface {
   margin-top: 6px;
   font-size: 10.5px;
