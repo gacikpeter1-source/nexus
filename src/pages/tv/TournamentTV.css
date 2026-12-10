@@ -413,6 +413,26 @@
 .tv-page .live-surface b { color: var(--accent); font-weight: 600; }
 
 /* ---------- Upcoming ---------- */
+/* One row, split in half — recent results on the left, upcoming games on
+   the right, each scrolling independently (see .upcoming-strip) instead
+   of two full-width rows stacked on top of each other. Either half is
+   omitted entirely (not just left empty) when there's nothing for it —
+   e.g. right at the very start, before anything's finished yet. */
+.tv-page .split-strip {
+  display: flex;
+  gap: 28px;
+}
+
+.tv-page .split-half {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.tv-page .split-half + .split-half {
+  border-left: 1px solid var(--line);
+  padding-left: 28px;
+}
+
 .tv-page .upcoming-strip {
   display: flex;
   gap: 12px;

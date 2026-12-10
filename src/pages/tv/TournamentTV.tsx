@@ -343,48 +343,52 @@ export default function TournamentTV() {
               </section>
             )}
 
-            {recentMatches.length > 0 && (
-              <section>
-                <div className="section-label">{t('tv.recentResults')}<span className="rule" /></div>
-                <div className="upcoming-strip">
-                  {recentMatches.map(match => (
-                    <div className="up-card result" key={match.id}>
-                      {match.startTime && <div className="time">{match.startTime}</div>}
-                      <div className="matchup">
-                        {resolveTeamRef(match.home, bracket)} <b>{match.homeScore}</b>
-                        {' – '}
-                        <b>{match.awayScore}</b> {resolveTeamRef(match.away, bracket)}
-                      </div>
-                      {(match.surface || match.groupId || match.label) && (
-                        <div className="surface">{match.surface || groupName(match.groupId) || match.label}</div>
-                      )}
+            {(recentMatches.length > 0 || upcomingItems.length > 0) && (
+              <section className="split-strip">
+                {recentMatches.length > 0 && (
+                  <div className="split-half">
+                    <div className="section-label">{t('tv.recentResults')}<span className="rule" /></div>
+                    <div className="upcoming-strip">
+                      {recentMatches.map(match => (
+                        <div className="up-card result" key={match.id}>
+                          {match.startTime && <div className="time">{match.startTime}</div>}
+                          <div className="matchup">
+                            {resolveTeamRef(match.home, bracket)} <b>{match.homeScore}</b>
+                            {' – '}
+                            <b>{match.awayScore}</b> {resolveTeamRef(match.away, bracket)}
+                          </div>
+                          {(match.surface || match.groupId || match.label) && (
+                            <div className="surface">{match.surface || groupName(match.groupId) || match.label}</div>
+                          )}
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </section>
-            )}
+                  </div>
+                )}
 
-            {upcomingItems.length > 0 && (
-              <section>
-                <div className="section-label">{t('tv.upcoming')}<span className="rule" /></div>
-                <div className="upcoming-strip">
-                  {upcomingItems.map(item => item.kind === 'maintenance' ? (
-                    <div className="up-card maintenance" key={`maint-${item.window.start}-${item.window.end}`}>
-                      <div className="time">{item.window.start}–{item.window.end}</div>
-                      <div className="matchup">🧹 {t('nominations.bracket.maintenanceLabel')}</div>
+                {upcomingItems.length > 0 && (
+                  <div className="split-half">
+                    <div className="section-label">{t('tv.upcoming')}<span className="rule" /></div>
+                    <div className="upcoming-strip">
+                      {upcomingItems.map(item => item.kind === 'maintenance' ? (
+                        <div className="up-card maintenance" key={`maint-${item.window.start}-${item.window.end}`}>
+                          <div className="time">{item.window.start}–{item.window.end}</div>
+                          <div className="matchup">🧹 {t('nominations.bracket.maintenanceLabel')}</div>
+                        </div>
+                      ) : (
+                        <div className="up-card" key={item.match.id}>
+                          {item.match.startTime && <div className="time">{item.match.startTime}</div>}
+                          <div className="matchup">
+                            {resolveTeamRef(item.match.home, bracket)} – {resolveTeamRef(item.match.away, bracket)}
+                          </div>
+                          {(item.match.surface || item.match.groupId || item.match.label) && (
+                            <div className="surface">{item.match.surface || groupName(item.match.groupId) || item.match.label}</div>
+                          )}
+                        </div>
+                      ))}
                     </div>
-                  ) : (
-                    <div className="up-card" key={item.match.id}>
-                      {item.match.startTime && <div className="time">{item.match.startTime}</div>}
-                      <div className="matchup">
-                        {resolveTeamRef(item.match.home, bracket)} – {resolveTeamRef(item.match.away, bracket)}
-                      </div>
-                      {(item.match.surface || item.match.groupId || item.match.label) && (
-                        <div className="surface">{item.match.surface || groupName(item.match.groupId) || item.match.label}</div>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                  </div>
+                )}
               </section>
             )}
 
