@@ -258,13 +258,13 @@
   text-align: left;
   padding-left: 16px;
   font-weight: 600;
-  font-size: 26px;
+  font-size: 34px;
   color: var(--ice);
 }
 
 .tv-page .tbl td { text-align: center; color: var(--ice-dim); font-variant-numeric: tabular-nums; }
 .tv-page .tbl td.num { font-family: 'JetBrains Mono', monospace; }
-.tv-page .tbl td.pts { color: var(--ice); font-weight: 700; }
+.tv-page .tbl td.pts { color: var(--ice); font-weight: 700; font-size: 32px; }
 
 .tv-page .tbl tbody tr { border-bottom: 1px solid var(--line); }
 .tv-page .tbl tbody tr:last-child { border-bottom: none; }
