@@ -212,7 +212,7 @@
 .tv-page .group-card .head h2 {
   font-family: 'Barlow Semi Condensed', sans-serif;
   font-weight: 700;
-  font-size: 17px;
+  font-size: 20px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   margin: 0;
@@ -235,7 +235,7 @@
    rather than just inflating the whole card. */
 .tv-page .tbl th, .tv-page .tbl td {
   padding: 6px 8px;
-  font-size: 18px;
+  font-size: 23px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -245,7 +245,7 @@
   text-align: center;
   font-family: 'Barlow Semi Condensed', sans-serif;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 16px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ice-dim);
@@ -258,7 +258,7 @@
   text-align: left;
   padding-left: 16px;
   font-weight: 600;
-  font-size: 21px;
+  font-size: 26px;
   color: var(--ice);
 }
 
@@ -275,10 +275,10 @@
 
 .tv-page .rank {
   display: inline-block;
-  width: 18px;
+  width: 22px;
   color: var(--ice-dim);
   font-family: 'JetBrains Mono', monospace;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .tv-page .tiebreak-note {
