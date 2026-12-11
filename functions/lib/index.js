@@ -2395,7 +2395,12 @@ exports.updateStandaloneTournamentMatchScore = (0, https_1.onCall)(async (reques
     }
     const matches = [...bracket.matches];
     const updated = Object.assign({}, matches[matchIndex]);
-    if (homeScore !== undefined) {
+    // The client's callable SDK encodes an explicit `homeScore: undefined`
+    // (meaning "clear this field" — see ScorekeeperAccess.tsx) as the literal
+    // JSON value null on the wire, not as an absent key — so both undefined
+    // AND null have to be treated as "clear", or every cleared score throws
+    // invalid-argument here instead of actually clearing.
+    if (homeScore !== undefined && homeScore !== null) {
         if (typeof homeScore !== 'number' || Number.isNaN(homeScore)) {
             throw new https_1.HttpsError('invalid-argument', 'homeScore must be a number.');
         }
@@ -2404,7 +2409,7 @@ exports.updateStandaloneTournamentMatchScore = (0, https_1.onCall)(async (reques
     else {
         delete updated.homeScore;
     }
-    if (awayScore !== undefined) {
+    if (awayScore !== undefined && awayScore !== null) {
         if (typeof awayScore !== 'number' || Number.isNaN(awayScore)) {
             throw new https_1.HttpsError('invalid-argument', 'awayScore must be a number.');
         }
