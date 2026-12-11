@@ -216,41 +216,63 @@ function MatchScoreCard({
     match.sets && match.sets.length > 0 ? match.sets.map(s => ({ home: String(s.home), away: String(s.away) })) : [{ home: '', away: '' }]
   );
   const [live, setLive] = useState(!!match.live);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+
+  // Three separate one-tap actions (score / clear / live), each tracked and
+  // confirmed independently — mirrors the staff bracket editor's distinct
+  // "Začaté"/"Ukončené"/"Upraviť"/"Vymazať" buttons instead of bundling
+  // everything behind one generic Save, which left a volunteer scorer with
+  // no clear way to end a match or confirm an emptied score actually saved.
+  const [busy, setBusy] = useState<'score' | 'clear' | 'live' | null>(null);
+  const [savedAction, setSavedAction] = useState<'score' | 'clear' | 'live' | null>(null);
   const [error, setError] = useState('');
 
-  const handleSave = async () => {
-    setSaving(true);
+  // The Cloud Function replaces the whole match record from what's sent —
+  // omitting a field clears it (see updateStandaloneTournamentMatchScore) —
+  // so every action below must resend the CURRENT score/sets alongside
+  // whatever it's actually changing, or it would wipe them out as a
+  // side effect (e.g. toggling live would otherwise erase the score).
+  const currentScorePayload = (): { homeScore?: number; awayScore?: number; sets?: BracketSet[] } => {
+    if (isSetBased) {
+      const validSets: BracketSet[] = setsInput
+        .filter(s => s.home !== '' && s.away !== '')
+        .map(s => ({ home: Number(s.home), away: Number(s.away) }));
+      const setsScore = validSets.length > 0 ? scoreFromSets(validSets) : null;
+      return { homeScore: setsScore?.homeScore, awayScore: setsScore?.awayScore, sets: validSets.length > 0 ? validSets : undefined };
+    }
+    return {
+      homeScore: homeScoreInput === '' ? undefined : Number(homeScoreInput),
+      awayScore: awayScoreInput === '' ? undefined : Number(awayScoreInput),
+    };
+  };
+
+  const runSave = async (action: 'score' | 'clear' | 'live', update: Parameters<typeof onSave>[0]) => {
+    setBusy(action);
     setError('');
-    setSaved(false);
+    setSavedAction(null);
     try {
-      if (isSetBased) {
-        const validSets: BracketSet[] = setsInput
-          .filter(s => s.home !== '' && s.away !== '')
-          .map(s => ({ home: Number(s.home), away: Number(s.away) }));
-        const setsScore = validSets.length > 0 ? scoreFromSets(validSets) : null;
-        await onSave({
-          homeScore: setsScore?.homeScore,
-          awayScore: setsScore?.awayScore,
-          sets: validSets.length > 0 ? validSets : undefined,
-          live,
-        });
-      } else {
-        await onSave({
-          homeScore: homeScoreInput === '' ? undefined : Number(homeScoreInput),
-          awayScore: awayScoreInput === '' ? undefined : Number(awayScoreInput),
-          live,
-        });
-      }
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
+      await onSave(update);
+      setSavedAction(action);
+      setTimeout(() => setSavedAction(prev => (prev === action ? null : prev)), 2000);
     } catch (err) {
       console.error('MatchScoreCard: save failed', err);
       setError(t('tv.scorekeeper.saveFailed'));
     } finally {
-      setSaving(false);
+      setBusy(null);
     }
+  };
+
+  const handleSaveScore = () => runSave('score', { ...currentScorePayload(), live });
+
+  const handleClearScore = () => {
+    setHomeScoreInput('');
+    setAwayScoreInput('');
+    setSetsInput([{ home: '', away: '' }]);
+    runSave('clear', { homeScore: undefined, awayScore: undefined, sets: undefined, live });
+  };
+
+  const handleSetLive = (next: boolean) => {
+    setLive(next);
+    runSave('live', { ...currentScorePayload(), live: next });
   };
 
   return (
@@ -324,20 +346,46 @@ function MatchScoreCard({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2">
-        <label className="flex items-center gap-1.5 text-xs text-text-secondary">
-          <input type="checkbox" checked={live} onChange={e => setLive(e.target.checked)} className="rounded" />
-          {t('tv.scorekeeper.liveToggle')}
-        </label>
+      <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="px-3 py-1.5 text-xs font-semibold bg-app-cyan/20 border border-app-cyan text-app-cyan rounded-lg disabled:opacity-50"
+          onClick={handleSaveScore}
+          disabled={busy !== null}
+          className="flex-1 px-3 py-1.5 text-xs font-semibold bg-app-cyan/20 border border-app-cyan text-app-cyan rounded-lg disabled:opacity-50"
         >
-          {saved ? t('tv.scorekeeper.saved') : saving ? '…' : t('tv.scorekeeper.save')}
+          {savedAction === 'score' ? t('tv.scorekeeper.saved') : busy === 'score' ? '…' : t('tv.scorekeeper.save')}
+        </button>
+        <button
+          type="button"
+          onClick={handleClearScore}
+          disabled={busy !== null}
+          className="flex-1 px-3 py-1.5 text-xs font-semibold bg-app-secondary border border-white/10 text-text-secondary rounded-lg hover:border-chart-pink/40 hover:text-chart-pink transition-colors disabled:opacity-50"
+        >
+          {savedAction === 'clear' ? t('tv.scorekeeper.saved') : busy === 'clear' ? '…' : t('tv.scorekeeper.clearScore')}
         </button>
       </div>
+
+      <div className="flex items-center gap-2 pt-1 border-t border-white/5">
+        <button
+          type="button"
+          onClick={() => handleSetLive(true)}
+          disabled={busy !== null || live}
+          className={`flex-1 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors disabled:opacity-40 ${
+            live ? 'bg-red-500/15 border-red-500/30 text-red-400' : 'bg-app-secondary border-white/10 text-text-secondary hover:border-red-500/40 hover:text-red-400'
+          }`}
+        >
+          {busy === 'live' && live ? '…' : `● ${t('tv.scorekeeper.startLive')}`}
+        </button>
+        <button
+          type="button"
+          onClick={() => handleSetLive(false)}
+          disabled={busy !== null || !live}
+          className="flex-1 px-3 py-1.5 text-xs font-semibold bg-app-secondary border border-white/10 text-text-secondary rounded-lg hover:border-app-cyan/40 hover:text-app-cyan transition-colors disabled:opacity-40"
+        >
+          {busy === 'live' && !live ? '…' : `■ ${t('tv.scorekeeper.endMatch')}`}
+        </button>
+      </div>
+      {savedAction === 'live' && <p className="text-[10px] text-app-cyan">{t('tv.scorekeeper.saved')}</p>}
       {error && <p className="text-[10px] text-chart-pink">{error}</p>}
     </div>
   );

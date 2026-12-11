@@ -2430,7 +2430,10 @@
       "saveFailed": "Save failed. Try again.",
       "addSet": "+ Set",
       "removeSet": "Remove set",
-      "liveToggle": "Live"
+      "liveToggle": "Live",
+      "clearScore": "Clear score",
+      "startLive": "Live",
+      "endMatch": "End match"
     }
   },
   "orders": {

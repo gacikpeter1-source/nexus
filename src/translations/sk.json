@@ -2430,7 +2430,10 @@
       "saveFailed": "Uloženie sa nepodarilo. Skúste to znova.",
       "addSet": "+ Sada",
       "removeSet": "Odstrániť sadu",
-      "liveToggle": "Naživo"
+      "liveToggle": "Naživo",
+      "clearScore": "Vymazať skóre",
+      "startLive": "Naživo",
+      "endMatch": "Ukončiť zápas"
     }
   },
   "orders": {
