@@ -2734,6 +2734,132 @@ export const finalizeStandaloneTournamentStats = onCall(async (request) => {
 });
 
 // ─────────────────────────────────────────────────────────────
+// 17b. updateStandaloneTournamentMatchScore — callable, no Nexus account
+//      required. Lets whoever has a tournament's scoreAccessCode (set by
+//      its creator — see generateScoreAccessCode in
+//      standaloneTournaments.ts) update one match's score/live flag/sets,
+//      and nothing else about the tournament. There is deliberately no
+//      Firestore rule for this — a rule can't cheaply restrict a write to
+//      just two fields on one match buried inside the bracket array, so
+//      the whole thing routes through this function instead, which reads
+//      the current bracket.matches with the Admin SDK, replaces only the
+//      targeted match, and writes the array back.
+//
+//      Caller must still be signed in — anonymous auth is enough (see
+//      ScorekeeperAccess.tsx, the only client of this) — purely so this
+//      isn't a fully open unauthenticated endpoint; the actual
+//      authorization is the code match below, not who's signed in.
+//      homeScore/awayScore/live absent from the request clears that field
+//      on the match, mirroring how clearing the score input already works
+//      for a signed-in manager (TournamentBracketSection.saveMatch).
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Cheap, non-mutating check used only by the code-entry screen (see
+ * ScorekeeperAccess.tsx) so a typo surfaces immediately instead of only
+ * once the scorekeeper tries to save their first score.
+ */
+export const validateScoreAccessCode = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'Must be signed in (anonymous is fine) to check a code.');
+  }
+
+  const { tournamentId, code } = request.data || {};
+  if (!tournamentId || typeof tournamentId !== 'string' || !code || typeof code !== 'string') {
+    throw new HttpsError('invalid-argument', 'tournamentId and code are required.');
+  }
+
+  const tSnap = await db.collection('tournaments').doc(tournamentId).get();
+  if (!tSnap.exists) {
+    throw new HttpsError('not-found', 'Tournament not found.');
+  }
+  const storedCode = tSnap.data()!['scoreAccessCode'];
+  if (!storedCode || typeof storedCode !== 'string' || storedCode.toUpperCase() !== code.toUpperCase()) {
+    throw new HttpsError('permission-denied', 'Invalid or revoked access code.');
+  }
+
+  return { ok: true };
+});
+
+export const updateStandaloneTournamentMatchScore = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'Must be signed in (anonymous is fine) to update a score.');
+  }
+
+  const { tournamentId, code, matchId, homeScore, awayScore, live, sets } = request.data || {};
+  if (!tournamentId || typeof tournamentId !== 'string') {
+    throw new HttpsError('invalid-argument', 'tournamentId is required.');
+  }
+  if (!code || typeof code !== 'string') {
+    throw new HttpsError('invalid-argument', 'code is required.');
+  }
+  if (!matchId || typeof matchId !== 'string') {
+    throw new HttpsError('invalid-argument', 'matchId is required.');
+  }
+
+  const tSnap = await db.collection('tournaments').doc(tournamentId).get();
+  if (!tSnap.exists) {
+    throw new HttpsError('not-found', 'Tournament not found.');
+  }
+  const tournament = tSnap.data()!;
+
+  const storedCode = tournament['scoreAccessCode'];
+  if (!storedCode || typeof storedCode !== 'string' || storedCode.toUpperCase() !== code.toUpperCase()) {
+    throw new HttpsError('permission-denied', 'Invalid or revoked access code.');
+  }
+
+  const bracket = tournament['bracket'];
+  if (!bracket || !Array.isArray(bracket.matches)) {
+    throw new HttpsError('failed-precondition', 'This tournament has no score-based bracket.');
+  }
+
+  const matchIndex = bracket.matches.findIndex((m: any) => m.id === matchId);
+  if (matchIndex === -1) {
+    throw new HttpsError('not-found', 'Match not found.');
+  }
+
+  const matches = [...bracket.matches];
+  const updated = { ...matches[matchIndex] };
+
+  if (homeScore !== undefined) {
+    if (typeof homeScore !== 'number' || Number.isNaN(homeScore)) {
+      throw new HttpsError('invalid-argument', 'homeScore must be a number.');
+    }
+    updated.homeScore = homeScore;
+  } else {
+    delete updated.homeScore;
+  }
+
+  if (awayScore !== undefined) {
+    if (typeof awayScore !== 'number' || Number.isNaN(awayScore)) {
+      throw new HttpsError('invalid-argument', 'awayScore must be a number.');
+    }
+    updated.awayScore = awayScore;
+  } else {
+    delete updated.awayScore;
+  }
+
+  if (live) updated.live = true;
+  else delete updated.live;
+
+  if (Array.isArray(sets) && sets.length > 0) {
+    updated.sets = sets.map((s: any) => ({ home: Number(s.home), away: Number(s.away) }));
+  } else {
+    delete updated.sets;
+  }
+
+  matches[matchIndex] = updated;
+
+  await db.collection('tournaments').doc(tournamentId).update({
+    'bracket.matches': matches,
+    updatedAt: admin.firestore.Timestamp.now(),
+  });
+
+  logger.log(`updateStandaloneTournamentMatchScore: match ${matchId} updated via access code for tournament ${tournamentId}`);
+  return { ok: true };
+});
+
+// ─────────────────────────────────────────────────────────────
 // 18. sendInventoryReturnReminders — Scheduled daily (requires Blaze plan)
 //     inventoryItems denormalizes returnDate/returned out of its per-item
 //     `values` map (see services/firebase/inventory.ts) specifically so this

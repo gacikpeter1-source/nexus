@@ -24,6 +24,8 @@ import {
   finalizeStandaloneTournamentStats,
   addTournamentManager,
   removeTournamentManager,
+  generateScoreAccessCode,
+  revokeScoreAccessCode,
 } from '../../services/firebase/standaloneTournaments';
 import { getUserClubs } from '../../services/firebase/clubs';
 import TournamentBracketSection from '../../components/team/TournamentBracketSection';
@@ -75,6 +77,12 @@ export default function StandaloneTournamentDetail() {
   const [addManagerError, setAddManagerError] = useState('');
   const [removingManagerId, setRemovingManagerId] = useState<string | null>(null);
   const [managerProfiles, setManagerProfiles] = useState<Record<string, { email?: string; name?: string }>>({});
+
+  // No-account score-entry access code (StandaloneTournament.scoreAccessCode)
+  // — generate/revoke only, creator/admin-only like managerIds above.
+  const [generatingCode, setGeneratingCode] = useState(false);
+  const [revokingCode, setRevokingCode] = useState(false);
+  const [copiedScoreLink, setCopiedScoreLink] = useState(false);
 
   useEffect(() => {
     if (!tournamentId) return;
@@ -164,6 +172,7 @@ export default function StandaloneTournamentDetail() {
   const mobileUrl = `${getShareableOrigin()}/tournament/${tournamentId}`;
   const tvUrl = `${getShareableOrigin()}/tv/${tournamentId}`;
   const tvShortUrl = tournament.shortCode ? `${getShareableOrigin()}/t/${tournament.shortCode}` : '';
+  const scoreUrl = `${getShareableOrigin()}/tournament/${tournamentId}/scorekeeper`;
 
   const copyMobileUrl = () => {
     navigator.clipboard.writeText(mobileUrl);
@@ -174,6 +183,11 @@ export default function StandaloneTournamentDetail() {
     navigator.clipboard.writeText(tvShortUrl || tvUrl);
     setCopiedTv(true);
     setTimeout(() => setCopiedTv(false), 2000);
+  };
+  const copyScoreUrl = () => {
+    navigator.clipboard.writeText(scoreUrl);
+    setCopiedScoreLink(true);
+    setTimeout(() => setCopiedScoreLink(false), 2000);
   };
 
   const startEditDetails = () => {
@@ -247,6 +261,32 @@ export default function StandaloneTournamentDetail() {
       alert(t('nominations.errors.bracketSaveFailed'));
     } finally {
       setRemovingManagerId(null);
+    }
+  };
+
+  const handleGenerateScoreCode = async () => {
+    if (!tournamentId) return;
+    setGeneratingCode(true);
+    try {
+      await generateScoreAccessCode(tournamentId);
+    } catch (err) {
+      console.error('StandaloneTournamentDetail: generate score code failed', err);
+      alert(t('nominations.errors.bracketSaveFailed'));
+    } finally {
+      setGeneratingCode(false);
+    }
+  };
+
+  const handleRevokeScoreCode = async () => {
+    if (!tournamentId || !confirm(t('nominations.bracket.wizard.scoreAccessRevokeConfirm'))) return;
+    setRevokingCode(true);
+    try {
+      await revokeScoreAccessCode(tournamentId);
+    } catch (err) {
+      console.error('StandaloneTournamentDetail: revoke score code failed', err);
+      alert(t('nominations.errors.bracketSaveFailed'));
+    } finally {
+      setRevokingCode(false);
     }
   };
 
@@ -495,6 +535,60 @@ export default function StandaloneTournamentDetail() {
               </button>
             </div>
             {addManagerError && <p className="text-[10px] text-chart-pink">{addManagerError}</p>}
+          </div>
+        )}
+
+        {canManageManagers && !tournament.combatBracket && tournament.bracket && (
+          <div className="bg-app-card shadow-card rounded-2xl border border-white/10 p-4 sm:p-5 space-y-3">
+            <div>
+              <h2 className="text-sm font-bold text-text-primary">{t('nominations.bracket.wizard.scoreAccessTitle')}</h2>
+              <p className="text-xs text-text-secondary mt-0.5">{t('nominations.bracket.wizard.scoreAccessDesc')}</p>
+            </div>
+            {tournament.scoreAccessCode ? (
+              <>
+                <div className="bg-app-secondary border border-white/10 rounded-lg p-2.5">
+                  <p className="text-[10px] text-text-muted">{t('nominations.bracket.wizard.scoreAccessCodeLabel')}</p>
+                  <p className="text-xl font-bold text-app-cyan tracking-widest font-mono">{tournament.scoreAccessCode}</p>
+                  <div className="flex items-center justify-between gap-2 mt-1.5">
+                    <p className="text-xs text-text-primary break-all font-mono">{scoreUrl}</p>
+                    <button
+                      type="button"
+                      onClick={copyScoreUrl}
+                      className="flex-shrink-0 text-[10px] font-semibold text-app-cyan hover:text-app-cyan/80 transition-colors"
+                    >
+                      {copiedScoreLink ? t('common.copied') : t('common.copyLink')}
+                    </button>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleGenerateScoreCode}
+                    disabled={generatingCode}
+                    className="flex-1 px-2.5 py-1.5 text-xs font-semibold bg-app-secondary border border-white/10 text-app-cyan rounded-lg hover:border-app-cyan transition-colors disabled:opacity-50"
+                  >
+                    {t('nominations.bracket.wizard.scoreAccessRegenerate')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRevokeScoreCode}
+                    disabled={revokingCode}
+                    className="flex-1 px-2.5 py-1.5 text-xs font-semibold bg-chart-pink/10 border border-chart-pink/30 text-chart-pink rounded-lg disabled:opacity-50"
+                  >
+                    {t('nominations.bracket.wizard.scoreAccessRevoke')}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={handleGenerateScoreCode}
+                disabled={generatingCode}
+                className="w-full px-2.5 py-1.5 text-xs font-semibold bg-app-cyan/20 border border-app-cyan text-app-cyan rounded-lg disabled:opacity-50"
+              >
+                {t('nominations.bracket.wizard.scoreAccessGenerate')}
+              </button>
+            )}
           </div>
         )}
 

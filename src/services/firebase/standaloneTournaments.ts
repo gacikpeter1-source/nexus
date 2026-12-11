@@ -182,6 +182,77 @@ export async function removeTournamentManager(tournamentId: string, userId: stri
   });
 }
 
+/**
+ * Generates (or replaces) the tournament's score-entry access code — see
+ * StandaloneTournament.scoreAccessCode. Regenerating invalidates the old
+ * code immediately, since this is a full overwrite, not an addition.
+ */
+export async function generateScoreAccessCode(tournamentId: string): Promise<string> {
+  const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+  await updateDoc(doc(db, 'tournaments', tournamentId), {
+    scoreAccessCode: code,
+    updatedAt: Timestamp.now(),
+  });
+  return code;
+}
+
+/** Revokes code-based score entry — anyone who already has the old code can no longer use it. */
+export async function revokeScoreAccessCode(tournamentId: string): Promise<void> {
+  await updateDoc(doc(db, 'tournaments', tournamentId), {
+    scoreAccessCode: deleteField(),
+    updatedAt: Timestamp.now(),
+  });
+}
+
+const validateScoreAccessCodeFn = httpsCallable<{ tournamentId: string; code: string }, { ok: true }>(
+  functions,
+  'validateScoreAccessCode'
+);
+
+/** Checks a code without changing anything — used by the code-entry screen so a typo is caught immediately. */
+export async function validateScoreAccessCode(tournamentId: string, code: string): Promise<boolean> {
+  try {
+    await validateScoreAccessCodeFn({ tournamentId, code });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const updateMatchScoreByCodeFn = httpsCallable<
+  {
+    tournamentId: string;
+    code: string;
+    matchId: string;
+    homeScore?: number;
+    awayScore?: number;
+    live?: boolean;
+    sets?: { home: number; away: number }[];
+  },
+  { ok: true }
+>(functions, 'updateStandaloneTournamentMatchScore');
+
+/**
+ * Updates one match's score/live flag using a tournament's scoreAccessCode
+ * instead of being signed in as the creator/a manager — see
+ * StandaloneTournament.scoreAccessCode and the matching Cloud Function,
+ * which is the only thing that actually checks the code and writes the
+ * change (narrowly, to just those fields on that one match). Caller must
+ * already be signed in — anonymously (see ScorekeeperAccess.tsx, the only
+ * current caller) or otherwise.
+ */
+export async function updateMatchScoreByCode(params: {
+  tournamentId: string;
+  code: string;
+  matchId: string;
+  homeScore?: number;
+  awayScore?: number;
+  live?: boolean;
+  sets?: { home: number; away: number }[];
+}): Promise<void> {
+  await updateMatchScoreByCodeFn(params);
+}
+
 export async function updateStandaloneTournamentBracket(tournamentId: string, bracket: TournamentBracket): Promise<void> {
   await updateDoc(doc(db, 'tournaments', tournamentId), {
     bracket,

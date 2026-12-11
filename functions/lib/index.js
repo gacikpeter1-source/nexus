@@ -95,7 +95,7 @@
  *   firebase deploy --only functions
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.stripeWebhook = exports.createBillingPortalSession = exports.createCheckoutSession = exports.cleanupDeletedChats = exports.mirrorCognitiveSessionPublic = exports.sendUrgentTeamAlert = exports.onTrainingTimerPhaseChange = exports.checkTrainingTimerPhases = exports.expireEventWaitlistInvites = exports.promoteFromEventWaitlist = exports.sendInventoryReturnReminders = exports.finalizeStandaloneTournamentStats = exports.sendTournamentRegistrationReminders = exports.respondToRegistrationEntryPublic = exports.getRegistrationEntryPublic = exports.sendRegistrationInviteEmail = exports.sendTournamentCreatedEmail = exports.mirrorStandaloneTournamentPublicData = exports.mirrorTournamentPublicData = exports.sendUnverifiedEmailReminders = exports.adminVerifyUserEmail = exports.deleteUserAccount = exports.syncLeagueSchedules = exports.syncLeagueBoxscoresNow = exports.scrapeLeagueUrl = exports.sendNominationReminders = exports.sendNominationNoResponseAlerts = exports.sendOrderDeadlineReminders = exports.sendEventReminders = exports.sendPushOnNotificationCreated = void 0;
+exports.stripeWebhook = exports.createBillingPortalSession = exports.createCheckoutSession = exports.cleanupDeletedChats = exports.mirrorCognitiveSessionPublic = exports.sendUrgentTeamAlert = exports.onTrainingTimerPhaseChange = exports.checkTrainingTimerPhases = exports.expireEventWaitlistInvites = exports.promoteFromEventWaitlist = exports.sendInventoryReturnReminders = exports.updateStandaloneTournamentMatchScore = exports.validateScoreAccessCode = exports.finalizeStandaloneTournamentStats = exports.sendTournamentRegistrationReminders = exports.respondToRegistrationEntryPublic = exports.getRegistrationEntryPublic = exports.sendRegistrationInviteEmail = exports.sendTournamentCreatedEmail = exports.mirrorStandaloneTournamentPublicData = exports.mirrorTournamentPublicData = exports.sendUnverifiedEmailReminders = exports.adminVerifyUserEmail = exports.deleteUserAccount = exports.syncLeagueSchedules = exports.syncLeagueBoxscoresNow = exports.scrapeLeagueUrl = exports.sendNominationReminders = exports.sendNominationNoResponseAlerts = exports.sendOrderDeadlineReminders = exports.sendEventReminders = exports.sendPushOnNotificationCreated = void 0;
 const admin = require("firebase-admin");
 const firestore_1 = require("firebase-functions/v2/firestore");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
@@ -2318,6 +2318,118 @@ exports.finalizeStandaloneTournamentStats = (0, https_1.onCall)(async (request) 
     await db.collection('tournaments').doc(tournamentId).update({ statsFinalizedAt: now });
     firebase_functions_1.logger.log(`finalizeStandaloneTournamentStats: synced ${synced} team-game results for tournament ${tournamentId}`);
     return { synced };
+});
+// ─────────────────────────────────────────────────────────────
+// 17b. updateStandaloneTournamentMatchScore — callable, no Nexus account
+//      required. Lets whoever has a tournament's scoreAccessCode (set by
+//      its creator — see generateScoreAccessCode in
+//      standaloneTournaments.ts) update one match's score/live flag/sets,
+//      and nothing else about the tournament. There is deliberately no
+//      Firestore rule for this — a rule can't cheaply restrict a write to
+//      just two fields on one match buried inside the bracket array, so
+//      the whole thing routes through this function instead, which reads
+//      the current bracket.matches with the Admin SDK, replaces only the
+//      targeted match, and writes the array back.
+//
+//      Caller must still be signed in — anonymous auth is enough (see
+//      ScorekeeperAccess.tsx, the only client of this) — purely so this
+//      isn't a fully open unauthenticated endpoint; the actual
+//      authorization is the code match below, not who's signed in.
+//      homeScore/awayScore/live absent from the request clears that field
+//      on the match, mirroring how clearing the score input already works
+//      for a signed-in manager (TournamentBracketSection.saveMatch).
+// ─────────────────────────────────────────────────────────────
+/**
+ * Cheap, non-mutating check used only by the code-entry screen (see
+ * ScorekeeperAccess.tsx) so a typo surfaces immediately instead of only
+ * once the scorekeeper tries to save their first score.
+ */
+exports.validateScoreAccessCode = (0, https_1.onCall)(async (request) => {
+    if (!request.auth) {
+        throw new https_1.HttpsError('unauthenticated', 'Must be signed in (anonymous is fine) to check a code.');
+    }
+    const { tournamentId, code } = request.data || {};
+    if (!tournamentId || typeof tournamentId !== 'string' || !code || typeof code !== 'string') {
+        throw new https_1.HttpsError('invalid-argument', 'tournamentId and code are required.');
+    }
+    const tSnap = await db.collection('tournaments').doc(tournamentId).get();
+    if (!tSnap.exists) {
+        throw new https_1.HttpsError('not-found', 'Tournament not found.');
+    }
+    const storedCode = tSnap.data()['scoreAccessCode'];
+    if (!storedCode || typeof storedCode !== 'string' || storedCode.toUpperCase() !== code.toUpperCase()) {
+        throw new https_1.HttpsError('permission-denied', 'Invalid or revoked access code.');
+    }
+    return { ok: true };
+});
+exports.updateStandaloneTournamentMatchScore = (0, https_1.onCall)(async (request) => {
+    if (!request.auth) {
+        throw new https_1.HttpsError('unauthenticated', 'Must be signed in (anonymous is fine) to update a score.');
+    }
+    const { tournamentId, code, matchId, homeScore, awayScore, live, sets } = request.data || {};
+    if (!tournamentId || typeof tournamentId !== 'string') {
+        throw new https_1.HttpsError('invalid-argument', 'tournamentId is required.');
+    }
+    if (!code || typeof code !== 'string') {
+        throw new https_1.HttpsError('invalid-argument', 'code is required.');
+    }
+    if (!matchId || typeof matchId !== 'string') {
+        throw new https_1.HttpsError('invalid-argument', 'matchId is required.');
+    }
+    const tSnap = await db.collection('tournaments').doc(tournamentId).get();
+    if (!tSnap.exists) {
+        throw new https_1.HttpsError('not-found', 'Tournament not found.');
+    }
+    const tournament = tSnap.data();
+    const storedCode = tournament['scoreAccessCode'];
+    if (!storedCode || typeof storedCode !== 'string' || storedCode.toUpperCase() !== code.toUpperCase()) {
+        throw new https_1.HttpsError('permission-denied', 'Invalid or revoked access code.');
+    }
+    const bracket = tournament['bracket'];
+    if (!bracket || !Array.isArray(bracket.matches)) {
+        throw new https_1.HttpsError('failed-precondition', 'This tournament has no score-based bracket.');
+    }
+    const matchIndex = bracket.matches.findIndex((m) => m.id === matchId);
+    if (matchIndex === -1) {
+        throw new https_1.HttpsError('not-found', 'Match not found.');
+    }
+    const matches = [...bracket.matches];
+    const updated = Object.assign({}, matches[matchIndex]);
+    if (homeScore !== undefined) {
+        if (typeof homeScore !== 'number' || Number.isNaN(homeScore)) {
+            throw new https_1.HttpsError('invalid-argument', 'homeScore must be a number.');
+        }
+        updated.homeScore = homeScore;
+    }
+    else {
+        delete updated.homeScore;
+    }
+    if (awayScore !== undefined) {
+        if (typeof awayScore !== 'number' || Number.isNaN(awayScore)) {
+            throw new https_1.HttpsError('invalid-argument', 'awayScore must be a number.');
+        }
+        updated.awayScore = awayScore;
+    }
+    else {
+        delete updated.awayScore;
+    }
+    if (live)
+        updated.live = true;
+    else
+        delete updated.live;
+    if (Array.isArray(sets) && sets.length > 0) {
+        updated.sets = sets.map((s) => ({ home: Number(s.home), away: Number(s.away) }));
+    }
+    else {
+        delete updated.sets;
+    }
+    matches[matchIndex] = updated;
+    await db.collection('tournaments').doc(tournamentId).update({
+        'bracket.matches': matches,
+        updatedAt: admin.firestore.Timestamp.now(),
+    });
+    firebase_functions_1.logger.log(`updateStandaloneTournamentMatchScore: match ${matchId} updated via access code for tournament ${tournamentId}`);
+    return { ok: true };
 });
 // ─────────────────────────────────────────────────────────────
 // 18. sendInventoryReturnReminders — Scheduled daily (requires Blaze plan)

@@ -880,7 +880,7 @@ service cloud.firestore {
       allow create: if isStaffRole() &&
                        request.resource.data.creatorId == request.auth.uid;
       allow update: if isStandaloneTournamentManager(resource.data) &&
-                       (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['managerIds']) ||
+                       (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['managerIds', 'scoreAccessCode']) ||
                         isStandaloneTournamentStaff(resource.data));
       allow delete: if isStandaloneTournamentStaff(resource.data);
     }

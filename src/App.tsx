@@ -47,6 +47,7 @@ import CreateTournamentRegistration from './pages/tools/CreateTournamentRegistra
 import TournamentRegistrationDetail from './pages/tools/TournamentRegistrationDetail'
 import TournamentTV from './pages/tv/TournamentTV'
 import TournamentMobile from './pages/tv/TournamentMobile'
+import ScorekeeperAccess from './pages/tv/ScorekeeperAccess'
 import TvShortLink from './pages/tv/TvShortLink'
 import ContactChoice from './pages/ContactChoice'
 import CreateStandaloneTournament from './pages/tournaments/CreateStandaloneTournament'
@@ -84,6 +85,7 @@ function App() {
       <Route path="/registration-response/:entryId" element={<RegistrationResponse />} />
       <Route path="/tv/:nominationId" element={<TournamentTV />} />
       <Route path="/tournament/:nominationId" element={<TournamentMobile />} />
+      <Route path="/tournament/:nominationId/scorekeeper" element={<ScorekeeperAccess />} />
       <Route path="/t/:code" element={<TvShortLink />} />
       <Route path="/kontakt" element={<ContactChoice />} />
       <Route path="/rink-board/:clubId" element={<RinkBoardPublic />} />

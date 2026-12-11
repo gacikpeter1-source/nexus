@@ -1390,6 +1390,17 @@ export interface StandaloneTournament {
   // themselves — this list is not itself self-service, so a manager can't
   // lock the creator out or add further managers on their own.
   managerIds?: string[];
+  // Lets anyone who has this code — no Nexus account needed — update a
+  // match's score/live flag, and nothing else (not team links, not
+  // managers, not deleting the tournament). Redeeming it signs the caller
+  // into an anonymous Firebase account and that uid, together with the
+  // matching code, is checked server-side by the
+  // updateStandaloneTournamentMatchScore Cloud Function — there is no
+  // Firestore rule granting this, on purpose, since a rule can't cheaply
+  // restrict a write to just those two fields on one match inside the
+  // bracket. Absent/cleared disables code-based score entry entirely.
+  // Only the creator (or an admin) can set/clear it — see managerIds.
+  scoreAccessCode?: string;
   siteOrigin?: string;   // window.location.origin at creation time — lets the create-email
                           // Cloud Function build the right /tv/{id} link without hardcoding a domain
   // formatId/formatKey/bracket: team-score tournaments (groups + matches with a
