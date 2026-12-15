@@ -6,9 +6,10 @@
  * reach this page — Firestore rules enforce the same restriction server-side.
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
+import QRCode from 'qrcode';
 import { db } from '../../config/firebase';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -84,6 +85,12 @@ export default function StandaloneTournamentDetail() {
   const [revokingCode, setRevokingCode] = useState(false);
   const [copiedScoreLink, setCopiedScoreLink] = useState(false);
 
+  // QR code for the mobile share link — previously only ever shown once,
+  // right after creation (see CreateStandaloneTournament.tsx), with no way
+  // back to it afterward. Rendered here too so staff can download/print or
+  // screen-share it again any time from the tournament's own page.
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
   useEffect(() => {
     if (!tournamentId) return;
     const unsub = subscribeToStandaloneTournament(tournamentId, t => {
@@ -141,6 +148,19 @@ export default function StandaloneTournamentDetail() {
     );
   }, [tournamentId, tournament, user]);
 
+  // The canvas only exists in the DOM once the main return below renders
+  // (i.e. once `tournament` has loaded), so this has to depend on
+  // `tournament` itself, not just `tournamentId`, to re-fire at that point.
+  useEffect(() => {
+    if (!tournamentId || !tournament || !canvasRef.current) return;
+    const url = `${getShareableOrigin()}/tournament/${tournamentId}`;
+    QRCode.toCanvas(canvasRef.current, url, {
+      width: 220,
+      margin: 2,
+      color: { dark: '#FFFFFF', light: '#1A1F2E' },
+    }).catch(err => console.error('StandaloneTournamentDetail: QR generation failed', err));
+  }, [tournamentId, tournament]);
+
   if (loading) {
     return (
       <Container>
@@ -188,6 +208,13 @@ export default function StandaloneTournamentDetail() {
     navigator.clipboard.writeText(scoreUrl);
     setCopiedScoreLink(true);
     setTimeout(() => setCopiedScoreLink(false), 2000);
+  };
+  const downloadQr = () => {
+    if (!canvasRef.current) return;
+    const link = document.createElement('a');
+    link.download = `${(tournament.title || 'tournament').replace(/\s+/g, '-').toLowerCase()}-qr.png`;
+    link.href = canvasRef.current.toDataURL();
+    link.click();
   };
 
   const startEditDetails = () => {
@@ -434,6 +461,21 @@ export default function StandaloneTournamentDetail() {
               >
                 {t('nominations.bracket.openTv')}
               </a>
+            </div>
+          </div>
+
+          {/* QR for the mobile share link — same one sent by email when the
+              tournament was created, but reachable here any time to
+              download/print or show on a screen, not just that one email. */}
+          <div className="pt-2 border-t border-white/5">
+            <div className="bg-app-secondary border border-white/10 rounded-lg p-3 flex flex-col items-center gap-2">
+              <canvas ref={canvasRef} />
+              <button
+                onClick={downloadQr}
+                className="w-full px-3 py-1.5 text-xs font-semibold bg-app-cyan/20 border border-app-cyan text-app-cyan rounded-lg hover:bg-app-cyan/30 transition-colors"
+              >
+                {t('nominations.bracket.wizard.downloadQr')}
+              </button>
             </div>
           </div>
 
