@@ -15,7 +15,7 @@ import Container from '../../components/layout/Container';
 import { subscribeToPublicTournament } from '../../services/firebase/tournamentPublic';
 import { computeGroupStandings, resolveTeamRef } from '../../utils/tournamentBracket';
 import { resolveCombatSlot } from '../../utils/combatBracket';
-import type { PublicTournament, BracketMatch } from '../../types';
+import type { PublicTournament, BracketMatch, MaintenanceWindow } from '../../types';
 
 export default function TournamentMobile() {
   const { nominationId } = useParams<{ nominationId: string }>();
@@ -75,7 +75,7 @@ export default function TournamentMobile() {
       .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
   }, [bracket]);
 
-  type UpcomingItem = { kind: 'match'; match: BracketMatch } | { kind: 'maintenance'; window: { start: string; end: string } };
+  type UpcomingItem = { kind: 'match'; match: BracketMatch } | { kind: 'maintenance'; window: MaintenanceWindow };
   const upcomingItems = useMemo((): UpcomingItem[] => {
     return [
       ...upcomingMatches.map((match): UpcomingItem => ({ kind: 'match', match })),
@@ -288,7 +288,7 @@ export default function TournamentMobile() {
               {upcomingItems.map(item => item.kind === 'maintenance' ? (
                 <div key={`maint-${item.window.start}-${item.window.end}`} className="flex items-center gap-3 px-3 py-2.5 bg-chart-yellow/10">
                   <span className="flex-shrink-0 text-xs font-bold text-chart-yellow tabular-nums w-20">{item.window.start}–{item.window.end}</span>
-                  <span className="flex-1 min-w-0 text-xs text-chart-yellow truncate">🧹 {t('nominations.bracket.maintenanceLabel')}</span>
+                  <span className="flex-1 min-w-0 text-xs text-chart-yellow truncate">🧹 {item.window.label || t('nominations.bracket.maintenanceLabel')}</span>
                 </div>
               ) : (
                 <div key={item.match.id} className="flex items-center gap-3 px-3 py-2.5">

@@ -17,7 +17,7 @@ import { getCommercialQrConfig } from '../../services/firebase/commercialQr';
 import { computeGroupStandings, resolveTeamRef, allSurfaces } from '../../utils/tournamentBracket';
 import { resolveCombatSlot, computeCombatPlacements } from '../../utils/combatBracket';
 import { getShareableOrigin } from '../../config/siteOrigin';
-import type { PublicTournament, BracketMatch, CombatMatch, CombatDivision, CommercialQrConfig } from '../../types';
+import type { PublicTournament, BracketMatch, CombatMatch, CombatDivision, CommercialQrConfig, MaintenanceWindow } from '../../types';
 import './TournamentTV.css';
 
 const STAGE_WIDTH = 1680;
@@ -227,7 +227,7 @@ export default function TournamentTV() {
     return (bracket?.maintenanceWindows || []).filter(w => w.end > nowHHMM);
   }, [bracket, clock]);
 
-  type UpcomingItem = { kind: 'match'; match: BracketMatch } | { kind: 'maintenance'; window: { start: string; end: string } };
+  type UpcomingItem = { kind: 'match'; match: BracketMatch } | { kind: 'maintenance'; window: MaintenanceWindow };
   const upcomingItems = useMemo((): UpcomingItem[] => {
     return [
       ...upcomingMatches.map((match): UpcomingItem => ({ kind: 'match', match })),
@@ -373,7 +373,7 @@ export default function TournamentTV() {
                       {upcomingItems.map(item => item.kind === 'maintenance' ? (
                         <div className="up-card maintenance" key={`maint-${item.window.start}-${item.window.end}`}>
                           <div className="time">{item.window.start}–{item.window.end}</div>
-                          <div className="matchup">🧹 {t('nominations.bracket.maintenanceLabel')}</div>
+                          <div className="matchup">🧹 {item.window.label || t('nominations.bracket.maintenanceLabel')}</div>
                         </div>
                       ) : (
                         <div className="up-card" key={item.match.id}>

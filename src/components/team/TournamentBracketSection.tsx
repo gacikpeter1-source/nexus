@@ -12,7 +12,7 @@ import { computeGroupStandings, resolveTeamRef, isOverridden, allTeams, renameTe
 import { downloadTeamsTemplate, parseTeamsWorkbook } from '../../utils/tournamentExcel';
 import RinkManager from './RinkManager';
 import { SPORTS } from '../../constants/sports';
-import type { TournamentBracket, BracketMatch, BracketGroup, BracketSet, BracketTeamRef, BracketTeamRefType, TournamentRink } from '../../types';
+import type { TournamentBracket, BracketMatch, BracketGroup, BracketSet, BracketTeamRef, BracketTeamRefType, TournamentRink, MaintenanceWindow } from '../../types';
 
 interface Props {
   id: string; // nominationId or standalone tournamentId — used only as a localStorage key
@@ -494,7 +494,7 @@ export default function TournamentBracketSection({ id, bracket, isStaff, sport, 
   // clock time, alongside the matches — a match with no startTime yet
   // (scheduling off, or manually added) sorts after every timed entry,
   // in its original matchNumber order.
-  type ScheduleItem = { kind: 'match'; match: BracketMatch } | { kind: 'maintenance'; window: { start: string; end: string } };
+  type ScheduleItem = { kind: 'match'; match: BracketMatch } | { kind: 'maintenance'; window: MaintenanceWindow };
   const scheduleItems: ScheduleItem[] = [
     ...sortedMatches.map((match): ScheduleItem => ({ kind: 'match', match })),
     ...(bracket.maintenanceWindows || []).map((window): ScheduleItem => ({ kind: 'maintenance', window })),
@@ -847,7 +847,7 @@ export default function TournamentBracketSection({ id, bracket, isStaff, sport, 
                 >
                   <span className="text-xs">🧹</span>
                   <span className="text-[9px] font-mono text-chart-yellow">{item.window.start}–{item.window.end}</span>
-                  <span className="text-[10px] font-semibold text-chart-yellow">{t('nominations.bracket.maintenanceLabel')}</span>
+                  <span className="text-[10px] font-semibold text-chart-yellow">{item.window.label || t('nominations.bracket.maintenanceLabel')}</span>
                 </div>
               );
             }

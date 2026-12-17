@@ -1183,6 +1183,10 @@ export interface TournamentRink {
 export interface MaintenanceWindow {
   start: string; // "HH:MM"
   end: string;   // "HH:MM"
+  // Overrides the generic "Údržba ľadovej plochy" shown for this window
+  // everywhere maintenance windows render — e.g. a lunch break is still a
+  // gap with no games, but isn't ice maintenance. Absent for a normal one.
+  label?: string;
 }
 
 export interface TournamentBracket {
