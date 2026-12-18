@@ -9,7 +9,7 @@
  */
 
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { subscribeToPublicTournament } from '../../services/firebase/tournamentPublic';
@@ -26,19 +26,36 @@ const MAX_SCALE = 2.4;
 /**
  * Fixed to the real viewport (not the scaled board) so it stays a
  * consistent, tappable size regardless of how far the board itself is
- * scaled down to fit a phone screen. Links to the mobile-friendly
- * /tournament/:id view rather than browser history — this page is most
- * often opened cold from a shared link (QR code, short code), so there's
- * often nothing to go "back" to in history at all.
+ * scaled down to fit a phone screen.
+ *
+ * Goes back through real browser history when there is any (React
+ * Router stamps an idx > 0 on its own history entries) instead of always
+ * pushing forward to the mobile page — pushing unconditionally meant this
+ * button and the device's native back gesture fought each other: press
+ * this → pushes the mobile page on top of TV; press native back → lands
+ * back on TV (mobile was on top); press this again → pushes mobile again,
+ * forever. Falls back to the mobile view only when there's truly nothing
+ * to go back to (e.g. opened cold from a shared QR code/short link), and
+ * replaces rather than pushes there so that fallback itself can't start
+ * the same loop.
  */
 function TvBackButton({ nominationId }: { nominationId?: string }) {
+  const navigate = useNavigate();
   if (!nominationId) return null;
+  const handleBack = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) {
+      navigate(-1);
+    } else {
+      navigate(`/tournament/${nominationId}`, { replace: true });
+    }
+  };
   return (
-    <Link to={`/tournament/${nominationId}`} className="tv-back-button" aria-label="Back">
+    <button type="button" onClick={handleBack} className="tv-back-button" aria-label="Back">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
       </svg>
-    </Link>
+    </button>
   );
 }
 
