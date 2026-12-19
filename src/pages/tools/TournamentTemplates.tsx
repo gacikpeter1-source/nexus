@@ -12,7 +12,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import Container from '../../components/layout/Container';
 import { getUserClubs } from '../../services/firebase/clubs';
 import { getClubTournaments } from '../../services/firebase/nominations';
-import { getMyStandaloneTournaments, getClubStandaloneTournaments, getManagedStandaloneTournaments } from '../../services/firebase/standaloneTournaments';
+import { getMyStandaloneTournaments, getClubStandaloneTournaments, getManagedStandaloneTournaments, getAllStandaloneTournaments } from '../../services/firebase/standaloneTournaments';
 import {
   getMyTournamentRegistrations,
   getClubRegistrationEntries,
@@ -81,11 +81,16 @@ export default function TournamentTemplates() {
   useEffect(() => {
     if (!user) return;
     setLoadingStandalone(true);
-    Promise.all([
-      getMyStandaloneTournaments(user.id),
-      getManagedStandaloneTournaments(user.id),
-      ...clubs.map(c => getClubStandaloneTournaments(c.id!)),
-    ])
+    // Platform admin sees every tournament in the app, not just ones they
+    // created/manage/are linked to — see getAllStandaloneTournaments.
+    const queries = user.role === 'admin'
+      ? [getAllStandaloneTournaments()]
+      : [
+          getMyStandaloneTournaments(user.id),
+          getManagedStandaloneTournaments(user.id),
+          ...clubs.map(c => getClubStandaloneTournaments(c.id!)),
+        ];
+    Promise.all(queries)
       .then(lists => {
         const byId = new Map<string, StandaloneTournament>();
         for (const list of lists) for (const t of list) byId.set(t.id, t);

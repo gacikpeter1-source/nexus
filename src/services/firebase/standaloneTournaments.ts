@@ -145,6 +145,18 @@ export async function getManagedStandaloneTournaments(userId: string): Promise<S
   return snap.docs.map(d => ({ id: d.id, ...d.data() } as StandaloneTournament));
 }
 
+/** Every standalone tournament in the app — for the platform admin role only.
+ * firestore.rules' isAdmin() already grants an admin full read/write on any
+ * tournament doc regardless of creatorId/managerIds/clubId, but the hub's
+ * other list queries are all scoped to "mine" — without this, an admin who
+ * didn't happen to create or get added to a tournament could open it
+ * directly by link yet never see it listed. */
+export async function getAllStandaloneTournaments(): Promise<StandaloneTournament[]> {
+  const q = query(collection(db, 'tournaments'), orderBy('createdAt', 'desc'));
+  const snap = await getDocs(q);
+  return snap.docs.map(d => ({ id: d.id, ...d.data() } as StandaloneTournament));
+}
+
 /**
  * Adds a co-manager by email — looks up that address in `users` (anyone's
  * profile is readable, see firestore.rules) and, if found, grants them the
