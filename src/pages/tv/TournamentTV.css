@@ -10,7 +10,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap');
 
 .tv-page {
-  --stage-width: 1680px;
+  --stage-width: 1500px;
   --ink:      #080B1E;
   --panel:    #121732;
   --card:     #1B2247;
@@ -225,10 +225,10 @@
   table-layout: fixed;
 }
 
-.tv-page .tbl th.team-col, .tv-page .tbl td.team-col { width: 34%; }
-.tv-page .tbl th.score-col, .tv-page .tbl td.score-col { width: 15%; }
+.tv-page .tbl th.team-col, .tv-page .tbl td.team-col { width: 48%; }
+.tv-page .tbl th.score-col, .tv-page .tbl td.score-col { width: 11%; }
 .tv-page .tbl th:not(.team-col):not(.score-col),
-.tv-page .tbl td:not(.team-col):not(.score-col) { width: 10.2%; }
+.tv-page .tbl td:not(.team-col):not(.score-col) { width: 8.2%; }
 
 /* Bigger glyphs read from across a room, tighter vertical padding so the
    table doesn't grow taller overall — trading whitespace for legibility
@@ -258,13 +258,13 @@
   text-align: left;
   padding-left: 16px;
   font-weight: 600;
-  font-size: 34px;
+  font-size: 38px;
   color: var(--ice);
 }
 
 .tv-page .tbl td { text-align: center; color: var(--ice-dim); font-variant-numeric: tabular-nums; }
 .tv-page .tbl td.num { font-family: 'JetBrains Mono', monospace; }
-.tv-page .tbl td.pts { color: var(--ice); font-weight: 700; font-size: 32px; }
+.tv-page .tbl td.pts { color: var(--ice); font-weight: 700; font-size: 34px; }
 
 .tv-page .tbl tbody tr { border-bottom: 1px solid var(--line); }
 .tv-page .tbl tbody tr:last-child { border-bottom: none; }

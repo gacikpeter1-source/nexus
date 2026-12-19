@@ -20,7 +20,15 @@ import { getShareableOrigin } from '../../config/siteOrigin';
 import type { PublicTournament, BracketMatch, CombatMatch, CombatDivision, CommercialQrConfig, MaintenanceWindow } from '../../types';
 import './TournamentTV.css';
 
-const STAGE_WIDTH = 1680;
+// Smaller than it looks: every size in TournamentTV.css (fonts, cards,
+// badges, gaps) is a flat px number against this virtual canvas, which then
+// gets scaled up as one unit to fit the real screen (scale = availW /
+// STAGE_WIDTH on an ordinary width-bound screen). Shrinking this constant
+// raises that scale factor and so enlarges everything uniformly — it's the
+// lever for "the whole board reads too small from a distance", not a
+// per-element font bump, which is what keeps every section's proportions
+// to each other identical to before.
+const STAGE_WIDTH = 1500;
 // On a wide-but-short screen (common TV/monitor aspect ratios), height ends
 // up the binding constraint at the baseline STAGE_WIDTH, which leaves the
 // whole board narrower than the viewport — visible background down both
