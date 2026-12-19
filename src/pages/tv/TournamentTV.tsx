@@ -21,6 +21,13 @@ import type { PublicTournament, BracketMatch, CombatMatch, CombatDivision, Comme
 import './TournamentTV.css';
 
 const STAGE_WIDTH = 1680;
+// On a wide-but-short screen (common TV/monitor aspect ratios), height ends
+// up the binding constraint at the baseline STAGE_WIDTH, which leaves the
+// whole board narrower than the viewport — visible background down both
+// sides, standings tables bunched in the middle. The fit effect below may
+// widen the virtual canvas up to this cap (never past it, and never below
+// STAGE_WIDTH) so the board actually fills the available width instead.
+const MAX_STAGE_WIDTH = 2400;
 const MAX_SCALE = 2.4;
 
 /**
@@ -178,11 +185,28 @@ export default function TournamentTV() {
     let raf: number | null = null;
 
     const fit = () => {
+      inner.style.width = `${STAGE_WIDTH}px`;
       const naturalH = inner.scrollHeight;
       if (naturalH === 0) return;
       const availW = stage.clientWidth;
       const availH = stage.clientHeight;
-      const scale = Math.min(availW / STAGE_WIDTH, availH / naturalH, MAX_SCALE);
+
+      let stageWidth = STAGE_WIDTH;
+      let contentH = naturalH;
+      const heightBoundScale = Math.min(availH / naturalH, MAX_SCALE);
+      const widthBoundScale = availW / STAGE_WIDTH;
+      // Height is the tighter constraint, meaning there's spare width this
+      // screen isn't using — widen the virtual canvas so the SAME uniform
+      // scale below stretches every section (not just one) to use it, then
+      // re-measure since reflowing at a wider width can itself change the
+      // natural height (e.g. a row of cards that no longer needs to wrap).
+      if (heightBoundScale < widthBoundScale) {
+        stageWidth = Math.min(MAX_STAGE_WIDTH, availW / heightBoundScale);
+        inner.style.width = `${stageWidth}px`;
+        contentH = inner.scrollHeight;
+      }
+
+      const scale = Math.min(availW / stageWidth, availH / contentH, MAX_SCALE);
       if (!isFinite(scale) || scale <= 0) return;
       inner.style.transform = `translateX(-50%) scale(${scale})`;
       inner.style.opacity = '1';
