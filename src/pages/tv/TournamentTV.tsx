@@ -51,6 +51,20 @@ function isPlacementTierGroup(bracket: TournamentBracket, group: BracketGroup): 
   return matches.length > 0 && matches.every(m => m.home.type === 'groupStanding' && m.away.type === 'groupStanding');
 }
 
+/**
+ * appendCrossGroupPlacementPlayoffs gives a tier exactly one match when
+ * there are 2 real groups (same rank from each plays the other directly —
+ * no standings to speak of, just a single deciding game) and a genuine
+ * mini round-robin (several matches) with 3+ groups. A "group" with one
+ * match in it isn't a group at all — it's the final for that placement —
+ * so it has no business getting its own standings table; it already shows
+ * up as an ordinary game in the live/recent/upcoming strips below, labeled
+ * with its own group name there via groupName(match.groupId).
+ */
+function isSingleMatchTier(bracket: TournamentBracket, group: BracketGroup): boolean {
+  return bracket.matches.filter(m => m.groupId === group.id).length === 1;
+}
+
 /** One group's standings table — shared between the large "main groups"
  * row and the smaller "placements" row below it (toggled via `compact`,
  * see .group-card.compact in TournamentTV.css), so the two stay visually
@@ -334,7 +348,9 @@ export default function TournamentTV() {
     [bracket, standingsByGroup]
   );
   const placementStandings = useMemo(
-    () => (bracket ? standingsByGroup.filter(({ group }) => isPlacementTierGroup(bracket, group)) : []),
+    () => (bracket
+      ? standingsByGroup.filter(({ group }) => isPlacementTierGroup(bracket, group) && !isSingleMatchTier(bracket, group))
+      : []),
     [bracket, standingsByGroup]
   );
 
