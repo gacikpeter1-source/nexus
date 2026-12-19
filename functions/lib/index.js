@@ -1712,6 +1712,8 @@ exports.mirrorStandaloneTournamentPublicData = (0, firestore_1.onDocumentWritten
     }
     if (tournament.backgroundImageUrl)
         publicData.backgroundImageUrl = tournament.backgroundImageUrl;
+    if (tournament.customQr)
+        publicData.customQr = tournament.customQr;
     await publicRef.set(publicData);
 });
 // ─────────────────────────────────────────────────────────────
