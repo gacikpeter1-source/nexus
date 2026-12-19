@@ -354,6 +354,26 @@ export default function TournamentTV() {
     [bracket, standingsByGroup]
   );
 
+  // The single deciding match for each placement tier (see isSingleMatchTier
+  // above) — pulled out of the ordinary upcoming/recent strips into their
+  // own always-visible section below, by id so both that section and the
+  // exclusion filters stay in sync with exactly the same set of matches.
+  const singleMatchTierGroupIds = useMemo(() => {
+    if (!bracket) return new Set<string>();
+    return new Set(
+      bracket.groups
+        .filter(g => isPlacementTierGroup(bracket, g) && isSingleMatchTier(bracket, g))
+        .map(g => g.id)
+    );
+  }, [bracket]);
+
+  const placementMatches = useMemo(() => {
+    if (!bracket) return [];
+    return bracket.matches
+      .filter(m => m.groupId && singleMatchTierGroupIds.has(m.groupId))
+      .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
+  }, [bracket, singleMatchTierGroupIds]);
+
   const liveMatches = useMemo(
     () => (bracket ? bracket.matches.filter(m => m.live) : []),
     [bracket]
@@ -363,8 +383,9 @@ export default function TournamentTV() {
     if (!bracket) return [];
     return bracket.matches
       .filter(m => !m.live && (m.homeScore === undefined || m.awayScore === undefined))
+      .filter(m => !(m.groupId && singleMatchTierGroupIds.has(m.groupId)))
       .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
-  }, [bracket]);
+  }, [bracket, singleMatchTierGroupIds]);
 
   // Most recently finished first — the "what just happened" strip, split
   // out from "what's next" so a viewer tuning in mid-tournament sees both
@@ -374,8 +395,9 @@ export default function TournamentTV() {
     if (!bracket) return [];
     return bracket.matches
       .filter(m => !m.live && m.homeScore !== undefined && m.awayScore !== undefined)
+      .filter(m => !(m.groupId && singleMatchTierGroupIds.has(m.groupId)))
       .sort((a, b) => (b.startTime || '').localeCompare(a.startTime || ''));
-  }, [bracket]);
+  }, [bracket, singleMatchTierGroupIds]);
 
   // Maintenance windows not yet over — merged into the upcoming strip by
   // clock time, same as the schedule list on the management page.
@@ -479,6 +501,39 @@ export default function TournamentTV() {
                       groupLabel={t('nominations.group')}
                     />
                   ))}
+                </div>
+              </section>
+            )}
+
+            {placementMatches.length > 0 && (
+              <section>
+                <div className="section-label">{t('tv.placementGames')}<span className="rule" /></div>
+                <div className="placement-grid">
+                  {placementMatches.map(match => {
+                    const decided = match.homeScore !== undefined && match.awayScore !== undefined;
+                    return (
+                      <div
+                        className={`up-card${match.live ? ' live' : decided ? ' result' : ''}`}
+                        key={match.id}
+                      >
+                        <div className="time">
+                          {match.live ? t('nominations.bracket.live') : match.startTime}
+                        </div>
+                        <div className="matchup">
+                          {decided ? (
+                            <>
+                              {resolveTeamRef(match.home, bracket)} <b>{match.homeScore}</b>
+                              {' – '}
+                              <b>{match.awayScore}</b> {resolveTeamRef(match.away, bracket)}
+                            </>
+                          ) : (
+                            <>{resolveTeamRef(match.home, bracket)} – {resolveTeamRef(match.away, bracket)}</>
+                          )}
+                        </div>
+                        <div className="surface">{groupName(match.groupId)}</div>
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             )}

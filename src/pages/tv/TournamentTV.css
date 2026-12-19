@@ -539,6 +539,23 @@
 .tv-page .up-card.result .time { color: var(--ice-dim); }
 .tv-page .up-card.result .matchup b { color: var(--accent); }
 
+/* A placement game that's currently live (see .placement-grid below) — same
+   red accent as .live-card so it reads as "in progress" here too, even
+   though it's a compact card rather than the full live scoreboard. */
+.tv-page .up-card.live { border-color: rgba(255, 59, 87, 0.4); background: rgba(255, 59, 87, 0.06); }
+.tv-page .up-card.live .time { color: var(--live); }
+.tv-page .up-card.live .matchup b { color: var(--live); }
+
+/* Placement games (see isSingleMatchTier in TournamentTV.tsx) — a short,
+   fixed list (one per tier), so it wraps into a grid that's all visible at
+   once rather than scrolling like .upcoming-strip, which exists for a list
+   that can otherwise run long. */
+.tv-page .placement-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
 .tv-page .up-card .surface {
   margin-top: 8px;
   font-size: 13px;
