@@ -247,6 +247,27 @@ export async function clearTournamentCustomQr(tournamentId: string): Promise<voi
   });
 }
 
+/**
+ * Sets (or replaces) the TV board background image — see
+ * StandaloneTournament.backgroundImageUrl. Previously only settable once,
+ * during creation (CreateStandaloneTournament.tsx); this lets it be
+ * added/changed any time afterward from the tournament's own page.
+ */
+export async function setTournamentBackgroundImage(tournamentId: string, imageUrl: string): Promise<void> {
+  await updateDoc(doc(db, 'tournaments', tournamentId), {
+    backgroundImageUrl: imageUrl,
+    updatedAt: Timestamp.now(),
+  });
+}
+
+/** Removes the TV board background image — the board falls back to its plain dark theme. */
+export async function clearTournamentBackgroundImage(tournamentId: string): Promise<void> {
+  await updateDoc(doc(db, 'tournaments', tournamentId), {
+    backgroundImageUrl: deleteField(),
+    updatedAt: Timestamp.now(),
+  });
+}
+
 const validateScoreAccessCodeFn = httpsCallable<{ tournamentId: string; code: string }, { ok: true }>(
   functions,
   'validateScoreAccessCode'

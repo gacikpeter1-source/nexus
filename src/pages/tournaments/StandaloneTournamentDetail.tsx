@@ -29,6 +29,8 @@ import {
   revokeScoreAccessCode,
   setTournamentCustomQr,
   clearTournamentCustomQr,
+  setTournamentBackgroundImage,
+  clearTournamentBackgroundImage,
 } from '../../services/firebase/standaloneTournaments';
 import { getUserClubs } from '../../services/firebase/clubs';
 import { uploadFile, validateFile } from '../../services/firebase/storage';
@@ -98,6 +100,12 @@ export default function StandaloneTournamentDetail() {
   const [uploadingCustomQr, setUploadingCustomQr] = useState(false);
   const [customQrError, setCustomQrError] = useState('');
   const customQrPreviewRef = useRef<HTMLCanvasElement>(null);
+
+  // TV board background image (StandaloneTournament.backgroundImageUrl) —
+  // previously settable only once, during creation; addable/changeable here
+  // any time afterward too.
+  const [uploadingBackground, setUploadingBackground] = useState(false);
+  const [backgroundError, setBackgroundError] = useState('');
 
   // QR code for the mobile share link — previously only ever shown once,
   // right after creation (see CreateStandaloneTournament.tsx), with no way
@@ -411,6 +419,40 @@ export default function StandaloneTournamentDetail() {
       setCustomQrLabelDraft('');
     } catch (err) {
       console.error('StandaloneTournamentDetail: clear custom QR failed', err);
+      alert(t('nominations.errors.bracketSaveFailed'));
+    }
+  };
+
+  const handleBackgroundImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !tournamentId) return;
+
+    const validation = validateFile(file, { maxSizeMB: 5, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'] });
+    if (!validation.valid) {
+      setBackgroundError(validation.error || t('nominations.bracket.wizard.standaloneBackgroundUploadError'));
+      return;
+    }
+
+    setBackgroundError('');
+    setUploadingBackground(true);
+    try {
+      const { downloadUrl } = await uploadFile(file, { category: 'tournament' });
+      await setTournamentBackgroundImage(tournamentId, downloadUrl);
+    } catch (err) {
+      console.error('StandaloneTournamentDetail: background image upload failed', err);
+      setBackgroundError(t('nominations.bracket.wizard.standaloneBackgroundUploadError'));
+    } finally {
+      setUploadingBackground(false);
+    }
+  };
+
+  const handleClearBackgroundImage = async () => {
+    if (!tournamentId) return;
+    try {
+      await clearTournamentBackgroundImage(tournamentId);
+    } catch (err) {
+      console.error('StandaloneTournamentDetail: clear background image failed', err);
       alert(t('nominations.errors.bracketSaveFailed'));
     }
   };
@@ -828,6 +870,55 @@ export default function StandaloneTournamentDetail() {
                 className="w-full px-2.5 py-1.5 text-xs font-semibold bg-chart-pink/10 border border-chart-pink/30 text-chart-pink rounded-lg"
               >
                 {t('nominations.bracket.wizard.customQrRemove')}
+              </button>
+            )}
+          </div>
+        )}
+
+        {canManage && (
+          <div className="bg-app-card shadow-card rounded-2xl border border-white/10 p-4 sm:p-5 space-y-3">
+            <div>
+              <h2 className="text-sm font-bold text-text-primary">{t('nominations.bracket.wizard.standaloneBackgroundTitle')}</h2>
+              <p className="text-xs text-text-secondary mt-0.5">{t('nominations.bracket.wizard.standaloneBackgroundDescription')}</p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+              {tournament.backgroundImageUrl && (
+                <img
+                  src={tournament.backgroundImageUrl}
+                  alt=""
+                  className="w-20 h-20 rounded-lg object-cover flex-shrink-0 border border-white/10"
+                />
+              )}
+              <label
+                htmlFor="tournament-background-upload"
+                className="flex-1 w-full text-center px-3 py-2.5 bg-app-secondary border border-white/10 rounded-xl text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-white/30 transition-colors cursor-pointer"
+              >
+                {uploadingBackground
+                  ? t('common.uploading')
+                  : tournament.backgroundImageUrl
+                  ? t('nominations.bracket.wizard.standaloneBackgroundReplace')
+                  : t('nominations.bracket.wizard.standaloneBackgroundUpload')}
+              </label>
+              <input
+                id="tournament-background-upload"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleBackgroundImageFile}
+                disabled={uploadingBackground}
+                className="hidden"
+              />
+            </div>
+
+            {backgroundError && <p className="text-[10px] text-chart-pink">{backgroundError}</p>}
+
+            {tournament.backgroundImageUrl && (
+              <button
+                type="button"
+                onClick={handleClearBackgroundImage}
+                className="w-full px-2.5 py-1.5 text-xs font-semibold bg-chart-pink/10 border border-chart-pink/30 text-chart-pink rounded-lg"
+              >
+                {t('common.remove')}
               </button>
             )}
           </div>
