@@ -565,19 +565,34 @@
 }
 
 /* ---------- QR corner ---------- */
+/* Three symmetric columns so the center one — the footer note plus the
+   tournament's own custom QR — sits at the true horizontal center of the
+   row regardless of whether the side QR panels (admin-wide commercial QR,
+   left; "scan to follow", right) are present at all. */
 .tv-page .footer-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: flex-end;
-  justify-content: space-between;
   gap: 16px;
 }
 
+.tv-page .footer-side:first-child { justify-self: start; }
+.tv-page .footer-side:last-child { justify-self: end; }
+
+.tv-page .footer-center {
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
 .tv-page .footer-note {
-  flex: 1;
   font-size: 11px;
   color: var(--ice-dim);
   max-width: 60ch;
   line-height: 1.5;
+  text-align: center;
 }
 
 .tv-page .footer-note b { color: var(--ice); }

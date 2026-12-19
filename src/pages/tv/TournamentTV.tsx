@@ -177,6 +177,7 @@ export default function TournamentTV() {
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [commercialQr, setCommercialQr] = useState<CommercialQrConfig | null>(null);
   const [commercialQrDataUrl, setCommercialQrDataUrl] = useState('');
+  const [customQrDataUrl, setCustomQrDataUrl] = useState('');
 
   const stageRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
@@ -267,6 +268,23 @@ export default function TournamentTV() {
       .then(setCommercialQrDataUrl)
       .catch(() => {});
   }, [commercialQr]);
+
+  // This tournament's own custom QR (StandaloneTournament.customQr), shown
+  // centered in the footer row between the two above. 'url' mode generates
+  // the image the same way as the other two; 'image' mode already has a
+  // ready-made image (see the .qr-box <img> in the footer JSX below), so
+  // there's nothing to generate here for it.
+  useEffect(() => {
+    const customQr = data?.customQr;
+    if (!customQr?.enabled || customQr.mode !== 'url' || !customQr.url) { setCustomQrDataUrl(''); return; }
+    QRCode.toDataURL(customQr.url, {
+      width: 360,
+      margin: 2,
+      color: { dark: '#080B1E', light: '#ffffff' },
+    })
+      .then(setCustomQrDataUrl)
+      .catch(() => {});
+  }, [data?.customQr]);
 
   // Scale-to-fit — the whole board as ONE unit. On a narrow phone, width is
   // the binding constraint for every section equally, so one measurement
@@ -599,25 +617,47 @@ export default function TournamentTV() {
             )}
 
             <div className="footer-row">
-              {commercialQr?.enabled && commercialQrDataUrl && (
-                <div className="qr-panel">
-                  <div className="qr-box"><img src={commercialQrDataUrl} alt="QR" /></div>
-                  <div className="qr-copy">
-                    <div className="label">{commercialQr.label}</div>
+              <div className="footer-side">
+                {commercialQr?.enabled && commercialQrDataUrl && (
+                  <div className="qr-panel">
+                    <div className="qr-box"><img src={commercialQrDataUrl} alt="QR" /></div>
+                    <div className="qr-copy">
+                      <div className="label">{commercialQr.label}</div>
+                    </div>
                   </div>
-                </div>
-              )}
-              <p className="footer-note">
-                <b>{t('tv.footerBold')}</b> {t('tv.footerNote')}
-              </p>
-              {qrDataUrl && (
-                <div className="qr-panel">
-                  <div className="qr-box"><img src={qrDataUrl} alt="QR" /></div>
-                  <div className="qr-copy">
-                    <div className="label">{t('tv.scanToFollow')}</div>
+                )}
+              </div>
+
+              <div className="footer-center">
+                <p className="footer-note">
+                  <b>{t('tv.footerBold')}</b> {t('tv.footerNote')}
+                </p>
+                {data?.customQr?.enabled && (() => {
+                  const src = data.customQr.mode === 'image' ? data.customQr.imageUrl : customQrDataUrl;
+                  if (!src) return null;
+                  return (
+                    <div className="qr-panel">
+                      <div className="qr-box"><img src={src} alt="QR" /></div>
+                      {data.customQr.label && (
+                        <div className="qr-copy">
+                          <div className="label">{data.customQr.label}</div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="footer-side">
+                {qrDataUrl && (
+                  <div className="qr-panel">
+                    <div className="qr-box"><img src={qrDataUrl} alt="QR" /></div>
+                    <div className="qr-copy">
+                      <div className="label">{t('tv.scanToFollow')}</div>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
           </div>

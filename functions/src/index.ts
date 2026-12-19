@@ -2031,6 +2031,7 @@ export const mirrorStandaloneTournamentPublicData = onDocumentWritten(
       publicData.location = tournament.location;
     }
     if (tournament.backgroundImageUrl) publicData.backgroundImageUrl = tournament.backgroundImageUrl;
+    if (tournament.customQr) publicData.customQr = tournament.customQr;
 
     await publicRef.set(publicData);
   }

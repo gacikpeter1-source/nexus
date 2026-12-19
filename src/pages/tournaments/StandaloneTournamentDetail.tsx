@@ -27,8 +27,11 @@ import {
   removeTournamentManager,
   generateScoreAccessCode,
   revokeScoreAccessCode,
+  setTournamentCustomQr,
+  clearTournamentCustomQr,
 } from '../../services/firebase/standaloneTournaments';
 import { getUserClubs } from '../../services/firebase/clubs';
+import { uploadFile, validateFile } from '../../services/firebase/storage';
 import TournamentBracketSection from '../../components/team/TournamentBracketSection';
 import CombatBracketSection from '../../components/team/CombatBracketSection';
 import { getShareableOrigin } from '../../config/siteOrigin';
@@ -84,6 +87,17 @@ export default function StandaloneTournamentDetail() {
   const [generatingCode, setGeneratingCode] = useState(false);
   const [revokingCode, setRevokingCode] = useState(false);
   const [copiedScoreLink, setCopiedScoreLink] = useState(false);
+
+  // Custom QR (StandaloneTournament.customQr) — any manager, not creator/
+  // admin-only, since it's just display content on the board, not an access
+  // grant like the two above.
+  const [customQrMode, setCustomQrMode] = useState<'url' | 'image'>('url');
+  const [customQrUrlDraft, setCustomQrUrlDraft] = useState('');
+  const [customQrLabelDraft, setCustomQrLabelDraft] = useState('');
+  const [savingCustomQr, setSavingCustomQr] = useState(false);
+  const [uploadingCustomQr, setUploadingCustomQr] = useState(false);
+  const [customQrError, setCustomQrError] = useState('');
+  const customQrPreviewRef = useRef<HTMLCanvasElement>(null);
 
   // QR code for the mobile share link — previously only ever shown once,
   // right after creation (see CreateStandaloneTournament.tsx), with no way
@@ -160,6 +174,32 @@ export default function StandaloneTournamentDetail() {
       color: { dark: '#FFFFFF', light: '#1A1F2E' },
     }).catch(err => console.error('StandaloneTournamentDetail: QR generation failed', err));
   }, [tournamentId, tournament]);
+
+  // Seed the custom-QR draft fields from whatever's already saved, once,
+  // when the tournament first loads — not on every snapshot update, so
+  // typing in the inputs isn't fought by the subscription re-firing.
+  useEffect(() => {
+    if (!tournament) return;
+    setCustomQrMode(tournament.customQr?.mode || 'url');
+    setCustomQrUrlDraft(tournament.customQr?.url || '');
+    setCustomQrLabelDraft(tournament.customQr?.label || '');
+  }, [tournamentId]);
+
+  // Live preview while typing a URL — only meaningful in 'url' mode; an
+  // uploaded image just gets shown directly, no generation needed.
+  useEffect(() => {
+    if (customQrMode !== 'url' || !customQrPreviewRef.current) return;
+    if (!customQrUrlDraft.trim()) {
+      const ctx = customQrPreviewRef.current.getContext('2d');
+      ctx?.clearRect(0, 0, customQrPreviewRef.current.width, customQrPreviewRef.current.height);
+      return;
+    }
+    QRCode.toCanvas(customQrPreviewRef.current, customQrUrlDraft.trim(), {
+      width: 160,
+      margin: 2,
+      color: { dark: '#FFFFFF', light: '#1A1F2E' },
+    }).catch(() => {});
+  }, [customQrMode, customQrUrlDraft]);
 
   if (loading) {
     return (
@@ -314,6 +354,64 @@ export default function StandaloneTournamentDetail() {
       alert(t('nominations.errors.bracketSaveFailed'));
     } finally {
       setRevokingCode(false);
+    }
+  };
+
+  const handleSaveCustomQrUrl = async () => {
+    if (!tournamentId || !customQrUrlDraft.trim()) return;
+    setSavingCustomQr(true);
+    setCustomQrError('');
+    try {
+      await setTournamentCustomQr(tournamentId, {
+        mode: 'url',
+        url: customQrUrlDraft.trim(),
+        label: customQrLabelDraft.trim() || undefined,
+      });
+    } catch (err) {
+      console.error('StandaloneTournamentDetail: save custom QR failed', err);
+      setCustomQrError(t('nominations.errors.bracketSaveFailed'));
+    } finally {
+      setSavingCustomQr(false);
+    }
+  };
+
+  const handleCustomQrImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !tournamentId) return;
+
+    const validation = validateFile(file, { maxSizeMB: 5, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'] });
+    if (!validation.valid) {
+      setCustomQrError(validation.error || t('nominations.bracket.wizard.standaloneBackgroundUploadError'));
+      return;
+    }
+
+    setCustomQrError('');
+    setUploadingCustomQr(true);
+    try {
+      const { downloadUrl } = await uploadFile(file, { category: 'tournament' });
+      await setTournamentCustomQr(tournamentId, {
+        mode: 'image',
+        imageUrl: downloadUrl,
+        label: customQrLabelDraft.trim() || undefined,
+      });
+    } catch (err) {
+      console.error('StandaloneTournamentDetail: custom QR image upload failed', err);
+      setCustomQrError(t('nominations.bracket.wizard.standaloneBackgroundUploadError'));
+    } finally {
+      setUploadingCustomQr(false);
+    }
+  };
+
+  const handleClearCustomQr = async () => {
+    if (!tournamentId) return;
+    try {
+      await clearTournamentCustomQr(tournamentId);
+      setCustomQrUrlDraft('');
+      setCustomQrLabelDraft('');
+    } catch (err) {
+      console.error('StandaloneTournamentDetail: clear custom QR failed', err);
+      alert(t('nominations.errors.bracketSaveFailed'));
     }
   };
 
@@ -629,6 +727,107 @@ export default function StandaloneTournamentDetail() {
                 className="w-full px-2.5 py-1.5 text-xs font-semibold bg-app-cyan/20 border border-app-cyan text-app-cyan rounded-lg disabled:opacity-50"
               >
                 {t('nominations.bracket.wizard.scoreAccessGenerate')}
+              </button>
+            )}
+          </div>
+        )}
+
+        {canManage && (
+          <div className="bg-app-card shadow-card rounded-2xl border border-white/10 p-4 sm:p-5 space-y-3">
+            <div>
+              <h2 className="text-sm font-bold text-text-primary">{t('nominations.bracket.wizard.customQrTitle')}</h2>
+              <p className="text-xs text-text-secondary mt-0.5">{t('nominations.bracket.wizard.customQrDesc')}</p>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setCustomQrMode('url')}
+                className={`flex-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                  customQrMode === 'url'
+                    ? 'bg-app-cyan/20 border-app-cyan text-app-cyan'
+                    : 'bg-app-secondary border-white/10 text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                {t('nominations.bracket.wizard.customQrModeUrl')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCustomQrMode('image')}
+                className={`flex-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                  customQrMode === 'image'
+                    ? 'bg-app-cyan/20 border-app-cyan text-app-cyan'
+                    : 'bg-app-secondary border-white/10 text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                {t('nominations.bracket.wizard.customQrModeImage')}
+              </button>
+            </div>
+
+            <input
+              type="text"
+              value={customQrLabelDraft}
+              onChange={e => setCustomQrLabelDraft(e.target.value)}
+              placeholder={t('nominations.bracket.wizard.customQrLabelPlaceholder')}
+              className="w-full px-2.5 py-1.5 text-xs bg-app-secondary border border-white/10 rounded-lg text-text-primary"
+            />
+
+            {customQrMode === 'url' ? (
+              <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+                <canvas ref={customQrPreviewRef} className="rounded-lg bg-white p-1.5 flex-shrink-0" />
+                <div className="flex-1 w-full space-y-2">
+                  <input
+                    type="url"
+                    value={customQrUrlDraft}
+                    onChange={e => setCustomQrUrlDraft(e.target.value)}
+                    placeholder={t('nominations.bracket.wizard.customQrUrlPlaceholder')}
+                    className="w-full px-2.5 py-1.5 text-xs bg-app-secondary border border-white/10 rounded-lg text-text-primary"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveCustomQrUrl}
+                    disabled={savingCustomQr || !customQrUrlDraft.trim()}
+                    className="w-full px-2.5 py-1.5 text-xs font-semibold bg-app-cyan/20 border border-app-cyan text-app-cyan rounded-lg disabled:opacity-30"
+                  >
+                    {savingCustomQr ? t('common.saving') : t('common.save')}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+                {tournament.customQr?.mode === 'image' && tournament.customQr.imageUrl && (
+                  <img
+                    src={tournament.customQr.imageUrl}
+                    alt="QR"
+                    className="w-20 h-20 rounded-lg bg-white p-1.5 flex-shrink-0 object-contain"
+                  />
+                )}
+                <label
+                  htmlFor="custom-qr-image-upload"
+                  className="flex-1 w-full text-center px-3 py-2.5 bg-app-secondary border border-white/10 rounded-xl text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-white/30 transition-colors cursor-pointer"
+                >
+                  {uploadingCustomQr ? t('common.uploading') : t('nominations.bracket.wizard.customQrUploadButton')}
+                </label>
+                <input
+                  id="custom-qr-image-upload"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleCustomQrImageFile}
+                  disabled={uploadingCustomQr}
+                  className="hidden"
+                />
+              </div>
+            )}
+
+            {customQrError && <p className="text-[10px] text-chart-pink">{customQrError}</p>}
+
+            {tournament.customQr?.enabled && (
+              <button
+                type="button"
+                onClick={handleClearCustomQr}
+                className="w-full px-2.5 py-1.5 text-xs font-semibold bg-chart-pink/10 border border-chart-pink/30 text-chart-pink rounded-lg"
+              >
+                {t('nominations.bracket.wizard.customQrRemove')}
               </button>
             )}
           </div>

@@ -1337,6 +1337,7 @@ export interface PublicTournament {
   bracket?: TournamentBracket;
   combatBracket?: CombatBracket;
   favoriteTeamName?: string;
+  customQr?: StandaloneTournamentCustomQr; // see StandaloneTournament
   updatedAt: Timestamp | string;
 }
 
@@ -1443,8 +1444,25 @@ export interface StandaloneTournament {
   // /tv/{id} URL. Minted once at creation; absent on tournaments created
   // before this existed (StandaloneTournamentDetail backfills it lazily).
   shortCode?: string;
+  // A second, tournament-specific QR code shown on the TV board (see
+  // TournamentTV.tsx), centered between the app's own "scan to follow" QR
+  // and the admin-wide commercial QR — any creator/manager can set one,
+  // unlike the commercial QR which is admin-only and the same on every
+  // board. Either the creator types a URL and the board generates the QR
+  // image itself (same as the other two), or they upload an already-made
+  // QR code image (e.g. a sponsor's own code) to show as-is.
+  customQr?: StandaloneTournamentCustomQr;
   createdAt: Timestamp | string;
   updatedAt: Timestamp | string;
+}
+
+export interface StandaloneTournamentCustomQr {
+  enabled: boolean;
+  mode: 'url' | 'image';
+  url?: string;       // mode 'url' — encoded into a QR client-side on the TV board
+  imageUrl?: string;  // mode 'image' — an already-made QR image, shown as-is
+  label?: string;     // short caption shown under the QR on the TV board
+  updatedAt?: Timestamp | string;
 }
 
 // ==================== Tournament Registration ====================

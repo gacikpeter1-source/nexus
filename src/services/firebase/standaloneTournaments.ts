@@ -216,6 +216,37 @@ export async function revokeScoreAccessCode(tournamentId: string): Promise<void>
   });
 }
 
+/**
+ * Sets (or replaces) the tournament's own custom QR on the TV board — see
+ * StandaloneTournament.customQr. A full overwrite, same as the score access
+ * code above: switching mode (url <-> image) or editing the url/label just
+ * calls this again with the new values.
+ */
+export async function setTournamentCustomQr(
+  tournamentId: string,
+  qr: { mode: 'url' | 'image'; url?: string; imageUrl?: string; label?: string }
+): Promise<void> {
+  // Firestore rejects undefined field values, so only include whichever of
+  // url/imageUrl/label the caller actually passed (the other mode's leftover
+  // value, if any, is simply overwritten away rather than preserved).
+  const customQr: Record<string, unknown> = { enabled: true, mode: qr.mode, updatedAt: Timestamp.now() };
+  if (qr.url) customQr.url = qr.url;
+  if (qr.imageUrl) customQr.imageUrl = qr.imageUrl;
+  if (qr.label) customQr.label = qr.label;
+  await updateDoc(doc(db, 'tournaments', tournamentId), {
+    customQr,
+    updatedAt: Timestamp.now(),
+  });
+}
+
+/** Removes the tournament's custom QR — the TV board stops showing it. */
+export async function clearTournamentCustomQr(tournamentId: string): Promise<void> {
+  await updateDoc(doc(db, 'tournaments', tournamentId), {
+    customQr: deleteField(),
+    updatedAt: Timestamp.now(),
+  });
+}
+
 const validateScoreAccessCodeFn = httpsCallable<{ tournamentId: string; code: string }, { ok: true }>(
   functions,
   'validateScoreAccessCode'
