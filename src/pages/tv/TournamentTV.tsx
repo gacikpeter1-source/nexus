@@ -20,6 +20,20 @@ import { getShareableOrigin } from '../../config/siteOrigin';
 import type { PublicTournament, BracketMatch, CombatMatch, CombatDivision, CommercialQrConfig, MaintenanceWindow } from '../../types';
 import './TournamentTV.css';
 
+/**
+ * The small badge next to a group's name needs a short token, not the name
+ * itself — fine for a round-robin group ("A", "B"), but a cross-group
+ * placement tier's real name is a full descriptive string ("O 11.-12.
+ * miesto") that would overflow the badge and overlap the heading beside it.
+ * Pull just the rank span out of that one known shape; anything else
+ * (custom group names, a tier label that doesn't match) passes through as-is
+ * — those are already short enough for the badge to hold.
+ */
+function badgeLabel(groupName: string): string {
+  const placement = groupName.match(/^O\s+(\d+)\.-(\d+)\.\s*miesto$/i);
+  return placement ? `${placement[1]}-${placement[2]}` : groupName;
+}
+
 // Smaller than it looks: every size in TournamentTV.css (fonts, cards,
 // badges, gaps) is a flat px number against this virtual canvas, which then
 // gets scaled up as one unit to fit the real screen (scale = availW /
@@ -347,7 +361,7 @@ export default function TournamentTV() {
                   {standingsByGroup.map(({ group, rows }) => (
                     <div className="group-card" key={group.id}>
                       <div className="head">
-                        <span className="badge">{group.name}</span>
+                        <span className="badge">{badgeLabel(group.name)}</span>
                         <h2>{t('nominations.group')} {group.name}</h2>
                       </div>
                       <table className="tbl">

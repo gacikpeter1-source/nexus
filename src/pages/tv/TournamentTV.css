@@ -197,16 +197,24 @@
   border-bottom: 1px solid var(--line);
 }
 
+/* A short token (a letter for a round-robin group, a rank span like
+   "11-12" for a cross-group placement tier — see badgeLabel() in
+   TournamentTV.tsx), not the full group name: that's what the adjacent
+   <h2> is for. min-width keeps single letters a circle; longer tokens
+   grow into a pill instead of wrapping/overflowing the fixed box they'd
+   otherwise be forced into. */
 .tv-page .group-card .head .badge {
   font-family: 'Anton', sans-serif;
   font-size: 15px;
   color: var(--ink);
   background: var(--accent-2);
-  width: 28px;
+  min-width: 28px;
   height: 28px;
+  padding: 0 7px;
   border-radius: 8px;
   display: grid;
   place-items: center;
+  white-space: nowrap;
 }
 
 .tv-page .group-card .head h2 {
