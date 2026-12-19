@@ -289,6 +289,37 @@
   font-size: 15px;
 }
 
+/* Placement tiers (see isPlacementTierGroup in TournamentTV.tsx) sit below
+   the real groups as a secondary row — every one of them reads "TBD" until
+   the groups above finish, so they shouldn't compete for the same amount of
+   board space as the groups actually being played right now. Smaller
+   minmax lets several fit per row instead of the 2 the full-size groups
+   above get; the card itself keeps the same look, just scaled down. */
+.tv-page .standings-compact {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+}
+
+.tv-page .group-card.compact .head { padding: 8px 12px; gap: 8px; }
+.tv-page .group-card.compact .head .badge { height: 20px; min-width: 20px; padding: 0 5px; font-size: 11px; }
+.tv-page .group-card.compact .head h2 { font-size: 13px; }
+
+/* The base .tbl column widths (48%/11%/8.2%) are sized for a ~720px-wide
+   card — squeezed into a ~230px compact card they leave only a few px per
+   stat column once padding is subtracted, truncating even "0". Give the
+   compact table its own split instead of inheriting that one. */
+.tv-page .group-card.compact .tbl th.team-col, .tv-page .group-card.compact .tbl td.team-col { width: 36%; }
+.tv-page .group-card.compact .tbl th.score-col, .tv-page .group-card.compact .tbl td.score-col { width: 18%; }
+.tv-page .group-card.compact .tbl th:not(.team-col):not(.score-col),
+.tv-page .group-card.compact .tbl td:not(.team-col):not(.score-col) { width: 9.2%; }
+
+.tv-page .group-card.compact .tbl th, .tv-page .group-card.compact .tbl td { padding: 4px 4px; font-size: 14px; }
+.tv-page .group-card.compact .tbl thead th { font-size: 10px; }
+.tv-page .group-card.compact .tbl thead th.team-col { padding-left: 10px; }
+.tv-page .group-card.compact .tbl td.team-col { padding-left: 10px; font-size: 16px; }
+.tv-page .group-card.compact .tbl td.pts { font-size: 15px; }
+.tv-page .group-card.compact .rank { width: 14px; font-size: 11px; }
+
 .tv-page .tiebreak-note {
   padding: 8px 16px 12px;
   font-size: 11px;

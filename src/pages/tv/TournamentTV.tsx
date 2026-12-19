@@ -15,9 +15,10 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { subscribeToPublicTournament } from '../../services/firebase/tournamentPublic';
 import { getCommercialQrConfig } from '../../services/firebase/commercialQr';
 import { computeGroupStandings, resolveTeamRef, allSurfaces } from '../../utils/tournamentBracket';
+import type { StandingRow } from '../../utils/tournamentBracket';
 import { resolveCombatSlot, computeCombatPlacements } from '../../utils/combatBracket';
 import { getShareableOrigin } from '../../config/siteOrigin';
-import type { PublicTournament, BracketMatch, CombatMatch, CombatDivision, CommercialQrConfig, MaintenanceWindow } from '../../types';
+import type { PublicTournament, BracketMatch, BracketGroup, TournamentBracket, CombatMatch, CombatDivision, CommercialQrConfig, MaintenanceWindow } from '../../types';
 import './TournamentTV.css';
 
 /**
@@ -32,6 +33,70 @@ import './TournamentTV.css';
 function badgeLabel(groupName: string): string {
   const placement = groupName.match(/^O\s+(\d+)\.-(\d+)\.\s*miesto$/i);
   return placement ? `${placement[1]}-${placement[2]}` : groupName;
+}
+
+/**
+ * A placement-tier group (appendSingleGroupPlacementPlayoffs /
+ * appendCrossGroupPlacementPlayoffs in tournamentBracket.ts) only ever
+ * contains matches built from groupStandingRef on both sides — structural,
+ * so it works regardless of language or a custom group name, unlike
+ * matching the generated label's text. A real round-robin group's matches
+ * come from actual team entries instead, never both sides referencing a
+ * standings position. Used to keep those tiers (all "TBD" until the real
+ * groups finish) visually secondary instead of filling the board with
+ * empty tables the same size as the groups that matter right now.
+ */
+function isPlacementTierGroup(bracket: TournamentBracket, group: BracketGroup): boolean {
+  const matches = bracket.matches.filter(m => m.groupId === group.id);
+  return matches.length > 0 && matches.every(m => m.home.type === 'groupStanding' && m.away.type === 'groupStanding');
+}
+
+/** One group's standings table — shared between the large "main groups"
+ * row and the smaller "placements" row below it (toggled via `compact`,
+ * see .group-card.compact in TournamentTV.css), so the two stay visually
+ * consistent instead of drifting apart as separate markup. */
+function GroupStandingsCard({
+  group, rows, compact, teamLabel, groupLabel,
+}: {
+  group: BracketGroup;
+  rows: StandingRow[];
+  compact?: boolean;
+  teamLabel: string;
+  groupLabel: string;
+}) {
+  return (
+    <div className={compact ? 'group-card compact' : 'group-card'}>
+      <div className="head">
+        <span className="badge">{badgeLabel(group.name)}</span>
+        <h2>{groupLabel} {group.name}</h2>
+      </div>
+      <table className="tbl">
+        <thead>
+          <tr>
+            <th className="team-col">{teamLabel}</th>
+            <th>Z</th><th>V</th><th>R</th><th>P</th>
+            <th className="score-col">Skóre</th><th>B</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={row.team} className={i === 0 ? 'leader' : undefined}>
+              <td className="team-col">
+                {i > 0 && <span className="rank">{i + 1}.</span>}
+                {row.team}
+              </td>
+              <td className="num">{row.played}</td>
+              <td className="num">{row.won}</td>
+              <td className="num">{row.drawn}</td>
+              <td className="num">{row.lost}</td>
+              <td className="num score-col">{row.goalsFor}:{row.goalsAgainst}</td>
+              <td className="num pts">{row.points}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 // Smaller than it looks: every size in TournamentTV.css (fonts, cards,
@@ -260,6 +325,19 @@ export default function TournamentTV() {
     return bracket.groups.map(g => ({ group: g, rows: computeGroupStandings(bracket, g.id) }));
   }, [bracket]);
 
+  // Split so the groups that matter right now (actual round-robin play)
+  // stay large, while placement tiers — all "TBD vs TBD" until those
+  // finish — render as a smaller, secondary row instead of competing for
+  // the same amount of space on the board.
+  const mainStandings = useMemo(
+    () => (bracket ? standingsByGroup.filter(({ group }) => !isPlacementTierGroup(bracket, group)) : []),
+    [bracket, standingsByGroup]
+  );
+  const placementStandings = useMemo(
+    () => (bracket ? standingsByGroup.filter(({ group }) => isPlacementTierGroup(bracket, group)) : []),
+    [bracket, standingsByGroup]
+  );
+
   const liveMatches = useMemo(
     () => (bracket ? bracket.matches.filter(m => m.live) : []),
     [bracket]
@@ -354,42 +432,36 @@ export default function TournamentTV() {
               </div>
             </header>
 
-            {bracket.groups.length > 0 && (
+            {mainStandings.length > 0 && (
               <section>
                 <div className="section-label">{t('tv.standings')}<span className="rule" /></div>
                 <div className="standings">
-                  {standingsByGroup.map(({ group, rows }) => (
-                    <div className="group-card" key={group.id}>
-                      <div className="head">
-                        <span className="badge">{badgeLabel(group.name)}</span>
-                        <h2>{t('nominations.group')} {group.name}</h2>
-                      </div>
-                      <table className="tbl">
-                        <thead>
-                          <tr>
-                            <th className="team-col">{t('nominations.team')}</th>
-                            <th>Z</th><th>V</th><th>R</th><th>P</th>
-                            <th className="score-col">Skóre</th><th>B</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {rows.map((row, i) => (
-                            <tr key={row.team} className={i === 0 ? 'leader' : undefined}>
-                              <td className="team-col">
-                                {i > 0 && <span className="rank">{i + 1}.</span>}
-                                {row.team}
-                              </td>
-                              <td className="num">{row.played}</td>
-                              <td className="num">{row.won}</td>
-                              <td className="num">{row.drawn}</td>
-                              <td className="num">{row.lost}</td>
-                              <td className="num score-col">{row.goalsFor}:{row.goalsAgainst}</td>
-                              <td className="num pts">{row.points}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                  {mainStandings.map(({ group, rows }) => (
+                    <GroupStandingsCard
+                      key={group.id}
+                      group={group}
+                      rows={rows}
+                      teamLabel={t('nominations.team')}
+                      groupLabel={t('nominations.group')}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {placementStandings.length > 0 && (
+              <section>
+                <div className="section-label">{t('tv.placements')}<span className="rule" /></div>
+                <div className="standings standings-compact">
+                  {placementStandings.map(({ group, rows }) => (
+                    <GroupStandingsCard
+                      key={group.id}
+                      group={group}
+                      rows={rows}
+                      compact
+                      teamLabel={t('nominations.team')}
+                      groupLabel={t('nominations.group')}
+                    />
                   ))}
                 </div>
               </section>
