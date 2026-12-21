@@ -9,16 +9,17 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useNavigate } from 'react-router-dom';
 import Container from '../components/layout/Container';
-import { 
-  collection, 
-  query, 
-  where, 
-  orderBy, 
-  onSnapshot, 
-  doc, 
-  deleteDoc, 
+import {
+  collection,
+  query,
+  where,
+  orderBy,
+  onSnapshot,
+  doc,
+  deleteDoc,
   updateDoc,
-  Timestamp 
+  writeBatch,
+  Timestamp
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 
@@ -48,6 +49,7 @@ export default function Notifications() {
   const [loading, setLoading] = useState(true);
   const [swipingId, setSwipingId] = useState<string | null>(null);
   const [swipeOffset, setSwipeOffset] = useState(0);
+  const [deletingAll, setDeletingAll] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -104,6 +106,30 @@ export default function Notifications() {
       await deleteDoc(doc(db, 'notifications', notificationId));
     } catch (error) {
       console.error('Error deleting notification:', error);
+    }
+  };
+
+  // Firestore batches cap at 500 writes, so a very large backlog needs
+  // chunking — unlikely for one person's notifications, but cheap to handle.
+  const handleDeleteAll = async () => {
+    if (notifications.length === 0) return;
+    const confirmMsg = t('notifications.deleteAllConfirm').replace('{{count}}', String(notifications.length));
+    if (!confirm(confirmMsg)) return;
+
+    setDeletingAll(true);
+    try {
+      const chunkSize = 450;
+      for (let i = 0; i < notifications.length; i += chunkSize) {
+        const batch = writeBatch(db);
+        for (const n of notifications.slice(i, i + chunkSize)) {
+          batch.delete(doc(db, 'notifications', n.id));
+        }
+        await batch.commit();
+      }
+    } catch (error) {
+      console.error('Error deleting all notifications:', error);
+    } finally {
+      setDeletingAll(false);
     }
   };
 
@@ -176,7 +202,7 @@ export default function Notifications() {
     <Container className="max-w-4xl">
       <div className="space-y-3 sm:space-y-4">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-text-primary">
               {t('notifications.title')}
@@ -187,6 +213,15 @@ export default function Notifications() {
               </p>
             )}
           </div>
+          {notifications.length > 0 && (
+            <button
+              onClick={handleDeleteAll}
+              disabled={deletingAll}
+              className="flex-shrink-0 px-3 py-1.5 text-xs sm:text-sm font-semibold bg-chart-pink/10 border border-chart-pink/30 text-chart-pink rounded-lg hover:bg-chart-pink/20 transition-colors disabled:opacity-50"
+            >
+              {deletingAll ? t('common.deleting') : t('notifications.deleteAll')}
+            </button>
+          )}
         </div>
 
         {/* Notifications List */}

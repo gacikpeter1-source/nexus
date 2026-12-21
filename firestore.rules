@@ -2,17 +2,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-        // Notifications collection
-    match /notifications/{notificationId} {
-      // Users can read their own notifications
-      allow read: if request.auth != null && 
-                     request.auth.uid == resource.data.recipientId;
-      
-      // Only create notifications (not update/delete directly)
-      // This should be done via Cloud Functions for security
-      allow create: if request.auth != null;
-    }
-    
     // ==================== Helper Functions ====================
     
     // Check if user is authenticated
@@ -584,20 +573,6 @@ service cloud.firestore {
                                isAdmin();
     }
     
-    // ==================== Notifications ====================
-    
-    match /notifications/{notificationId} {
-      // Read/Update: Own notifications
-      allow read, update: if isOwner(resource.data.userId);
-      
-      // Create: Own notifications
-      allow create: if isAuthenticated() && 
-                       request.resource.data.userId == request.auth.uid;
-      
-      // Delete: Own notifications or admin
-      allow delete: if isOwner(resource.data.userId) || isAdmin();
-    }
-    
     // ==================== Pending Notifications ====================
     
     match /pendingNotifications/{notificationId} {
@@ -785,7 +760,18 @@ service cloud.firestore {
       allow delete: if isQuickAskCreator();
     }
 
-    // Notifications collection
+    // Notifications collection — the one and only rule block for this path.
+    // Previously there were three separate match /notifications/{...} blocks
+    // scattered through this file; one of them (since removed) gated on
+    // resource.data.userId, a field these documents never actually have
+    // (NotificationManager.ts and services/firebase/notifications.ts both
+    // write recipientId) — direct dot access to a missing map field is an
+    // evaluation error, not null, in Firestore rules (see isSuperAdmin()'s
+    // comment above for the same gotcha), and in practice that made deletes
+    // fail unpredictably instead of cleanly, which is exactly why a user's
+    // "delete" from the Notifications page looked like a no-op until they
+    // reloaded. Keeping a single block with the correct field name removes
+    // the ambiguity entirely.
     match /notifications/{notificationId} {
       // Users can read their own notifications
       allow read: if request.auth != null &&
